@@ -1,0 +1,62 @@
+{
+  "id": "trip-poster",
+  "name": "Trip Poster",
+  "version": "0.9.3",
+  "apiVersion": 1,
+  "author": "Manu D.",
+  "description": "Turn a trip into a printable poster: a map with your route, your photos placed around it, and your own texts, exported as PDF or PNG up to 50x70 cm.",
+  "type": "page",
+  "trek": ">=5.3.1 <6.0.0",
+  "license": "MIT",
+  "homepage": "https://github.com/Manu06D/trek-plugin-poster",
+  "icon": "Frame",
+  "tags": ["poster", "map", "photos", "print", "dawarich", "immich"],
+  "nativeModules": false,
+  "permissions": [
+    "db:own",
+    "db:read:trips",
+    "db:read:files",
+    "db:read:files:content",
+    "hook:user-data",
+    "http:outbound:tiles.openfreemap.org"
+  ],
+  "egress": ["tiles.openfreemap.org"],
+  "operatorEgress": true,
+  "capabilities": { "tripPage": { "position": 40 } },
+  "requiredAddons": [],
+  "pluginDependencies": [],
+  "settings": [
+    {
+      "key": "dawarich_url",
+      "label": "Dawarich address (optional) / Adresse de Dawarich (facultatif)",
+      "input_type": "text",
+      "scope": "user",
+      "placeholder": "https://dawarich.example.com",
+      "hint": "Only to draw the route you recorded. An administrator must first allow this host in Admin > Plugins > Trip Poster > Allowed hosts. / Uniquement pour dessiner votre trajet enregistré. Un administrateur doit d'abord autoriser cet hôte."
+    },
+    {
+      "key": "dawarich_key",
+      "label": "Dawarich API key (optional) / Clé d'API Dawarich (facultatif)",
+      "input_type": "password",
+      "scope": "user",
+      "secret": true,
+      "hint": "In Dawarich, open Account to find it. TREK stores it encrypted and it never reaches the page. / Dans Dawarich, page Account. TREK la chiffre et elle n'arrive jamais dans la page."
+    },
+    {
+      "key": "immich_url",
+      "label": "Immich address (optional) / Adresse d'Immich (facultatif)",
+      "input_type": "text",
+      "scope": "user",
+      "placeholder": "https://immich.example.com",
+      "hint": "Only to pick photos for your posters. TREK does not share its own Immich connection with plugins. An administrator must first allow this host in Admin > Plugins > Trip Poster > Allowed hosts. / Uniquement pour choisir des photos. TREK ne partage pas sa propre connexion avec les modules. Un administrateur doit d'abord autoriser cet hôte."
+    },
+    {
+      "key": "immich_key",
+      "label": "Immich API key (optional) / Clé d'API Immich (facultatif)",
+      "input_type": "password",
+      "scope": "user",
+      "secret": true,
+      "hint": "In Immich: Account Settings > API Keys, with user.read, asset.read, asset.view, asset.download and album.read. TREK stores it encrypted and it never reaches the page. / Dans Immich : Paramètres du compte > Clés d'API. TREK la chiffre et elle n'arrive jamais dans la page."
+    }
+  ]
+}

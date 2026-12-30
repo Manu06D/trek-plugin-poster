@@ -1,0 +1,2571 @@
+{
+ "trip": {
+  "trip": {
+   "id": 1,
+   "title": "Morocco",
+   "start": "2026-04-03",
+   "end": "2026-04-07"
+  },
+  "steps": [
+   {
+    "key": "a",
+    "place": "a",
+    "name": "a",
+    "lat": 30,
+    "lng": -8.8,
+    "day": 1,
+    "date": "2026-04-03",
+    "until": "2026-04-03",
+    "planned": true
+   },
+   {
+    "key": "b",
+    "place": "b",
+    "name": "b",
+    "lat": 27.3,
+    "lng": -6.2,
+    "day": 1,
+    "date": "2026-04-07",
+    "until": "2026-04-07",
+    "planned": true
+   }
+  ]
+ },
+ "posters": {
+  "fromLight": {
+   "v": 1,
+   "format": "a3",
+   "orient": "portrait",
+   "border": 50,
+   "borderColor": "#ffffff",
+   "style": "framed_lagoon",
+   "labels": false,
+   "roads": true,
+   "view": {
+    "x": 0.4791666666666667,
+    "y": 0.418101271814836,
+    "s": 1.1648745519713291e-05
+   },
+   "band": {
+    "pos": "bottom",
+    "h": 196,
+    "color": "#ffffff",
+    "fade": false
+   },
+   "route": {
+    "source": "plan",
+    "line": "straight",
+    "segments": {},
+    "color": "#e0482f",
+    "width": 3,
+    "dash": "solid",
+    "marker": "dot",
+    "markerColor": "#18181b",
+    "names": true,
+    "nameSize": 13,
+    "font": "inter",
+    "flights": true,
+    "recorded": null
+   },
+   "gps": true,
+   "shape": null,
+   "credit": "bottom",
+   "rule": false,
+   "steps": {
+    "b": {
+     "name": "The sea"
+    }
+   },
+   "photos": [
+    {
+     "id": "p0",
+     "src": {
+      "file": 0
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 193.625,
+     "y": 145.11300505050508,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p1",
+     "src": {
+      "file": 1
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "b",
+     "x": 806.375,
+     "y": 1053.9733270202032,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p2",
+     "src": {
+      "file": 2
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 387.125,
+     "y": 559.6808712121216,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": "",
+     "lat": 28.5,
+     "lng": -8
+    }
+   ],
+   "frame": {
+    "shape": "rect",
+    "size": "M",
+    "outline": {
+     "color": "#ffffff",
+     "width": 4
+    }
+   },
+   "texts": {
+    "title": {
+     "text": "Morocco",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": true,
+     "color": "#18181b",
+     "align": "center",
+     "caps": true,
+     "spacing": 0.04,
+     "size": 56
+    },
+    "subtitle": {
+     "text": "Down the coast",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 29
+    },
+    "dates": {
+     "text": "April 3 – 7, 2026",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 25,
+     "auto": true
+    },
+    "coords": {
+     "text": "",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 24
+    },
+    "description": {
+     "text": "Une semaine.",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.02,
+     "size": 18
+    }
+   },
+   "kept": {
+    "margin": {
+     "border": 24,
+     "borderColor": "#ffffff"
+    },
+    "classic": {
+     "labels": true,
+     "rule": false,
+     "band": {
+      "pos": "bottom",
+      "h": 215,
+      "color": "#ffffff",
+      "fade": false
+     },
+     "route": {
+      "color": "#0055aa",
+      "markerColor": "#1d232b",
+      "width": 4.5,
+      "marker": "number",
+      "line": "curve",
+      "font": "outfit",
+      "nameSize": 15
+     },
+     "coords": false,
+     "texts": {
+      "title": {
+       "font": "outfit",
+       "bold": true,
+       "align": "left",
+       "size": 84,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "subtitle": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 28,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "dates": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 24,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "coords": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 17,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "description": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 20,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      }
+     },
+     "style": "light",
+     "paper": "a3/portrait",
+     "moved": {}
+    }
+   }
+  },
+  "fromTheme": {
+   "v": 1,
+   "format": "a3",
+   "orient": "portrait",
+   "border": 50,
+   "borderColor": "#ffffff",
+   "style": "framed_lagoon",
+   "labels": false,
+   "roads": true,
+   "view": {
+    "x": 0.4791666666666667,
+    "y": 0.418101271814836,
+    "s": 1.1648745519713291e-05
+   },
+   "band": {
+    "pos": "bottom",
+    "h": 196,
+    "color": "#ffffff",
+    "fade": false
+   },
+   "route": {
+    "source": "plan",
+    "line": "straight",
+    "segments": {},
+    "color": "#e0482f",
+    "width": 3,
+    "dash": "solid",
+    "marker": "dot",
+    "markerColor": "#18181b",
+    "names": true,
+    "nameSize": 13,
+    "font": "inter",
+    "flights": true,
+    "recorded": null
+   },
+   "gps": true,
+   "shape": null,
+   "credit": "bottom",
+   "rule": false,
+   "steps": {
+    "b": {
+     "name": "The sea"
+    }
+   },
+   "photos": [
+    {
+     "id": "p0",
+     "src": {
+      "file": 0
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 193.625,
+     "y": 145.11300505050508,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p1",
+     "src": {
+      "file": 1
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "b",
+     "x": 806.375,
+     "y": 1053.9733270202032,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p2",
+     "src": {
+      "file": 2
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 387.125,
+     "y": 559.6808712121216,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": "",
+     "lat": 28.5,
+     "lng": -8
+    }
+   ],
+   "frame": {
+    "shape": "rect",
+    "size": "M",
+    "outline": {
+     "color": "#ffffff",
+     "width": 4
+    }
+   },
+   "texts": {
+    "title": {
+     "text": "Morocco",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": true,
+     "color": "#18181b",
+     "align": "center",
+     "caps": true,
+     "spacing": 0.04,
+     "size": 56
+    },
+    "subtitle": {
+     "text": "Down the coast",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 29
+    },
+    "dates": {
+     "text": "April 3 – 7, 2026",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 25,
+     "auto": true
+    },
+    "coords": {
+     "text": "",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 24
+    },
+    "description": {
+     "text": "Une semaine.",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.02,
+     "size": 18
+    }
+   },
+   "kept": {
+    "classic": {
+     "labels": true,
+     "rule": false,
+     "band": {
+      "pos": "bottom",
+      "h": 215,
+      "color": "#ffffff",
+      "fade": false
+     },
+     "route": {
+      "color": "#d1382c",
+      "markerColor": "#1d232b",
+      "width": 4.5,
+      "marker": "number",
+      "line": "curve",
+      "font": "outfit",
+      "nameSize": 15
+     },
+     "coords": false,
+     "texts": {
+      "title": {
+       "font": "outfit",
+       "bold": true,
+       "align": "left",
+       "size": 84,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "subtitle": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 28,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "dates": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 24,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "coords": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 17,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "description": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 20,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      }
+     },
+     "style": "light",
+     "paper": "a3/portrait",
+     "moved": {}
+    },
+    "margin": {
+     "border": 0,
+     "borderColor": "#ffffff"
+    },
+    "theme": {
+     "labels": false,
+     "rule": true,
+     "band": {
+      "pos": "bottom",
+      "h": 262,
+      "color": "#000000",
+      "fade": true
+     },
+     "route": {
+      "color": "#ff3b30",
+      "markerColor": "#FFFFFF",
+      "width": 2.4,
+      "marker": "dot",
+      "line": "straight",
+      "font": "oswald",
+      "nameSize": 14
+     },
+     "coords": true,
+     "texts": {
+      "title": {
+       "font": "oswald",
+       "bold": true,
+       "align": "center",
+       "size": 76,
+       "color": "#FFFFFF",
+       "caps": true,
+       "spacing": 0.2,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "subtitle": {
+       "font": "oswald",
+       "bold": false,
+       "align": "center",
+       "size": 24,
+       "color": "#FFFFFF",
+       "caps": true,
+       "spacing": 0.14,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "dates": {
+       "font": "oswald",
+       "bold": false,
+       "align": "center",
+       "size": 27,
+       "color": "#FFFFFF",
+       "caps": true,
+       "spacing": 0.17,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "coords": {
+       "font": "oswald",
+       "bold": false,
+       "align": "center",
+       "size": 18,
+       "color": "#858585",
+       "caps": true,
+       "spacing": 0.15,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "description": {
+       "font": "oswald",
+       "bold": false,
+       "align": "center",
+       "size": 18,
+       "color": "#FFFFFF",
+       "caps": false,
+       "spacing": 0.03,
+       "x": null,
+       "y": null,
+       "w": null
+      }
+     },
+     "style": "theme_noir",
+     "paper": "a3/portrait",
+     "moved": {}
+    }
+   }
+  },
+  "withoutRoute": {
+   "v": 1,
+   "format": "a3",
+   "orient": "portrait",
+   "border": 50,
+   "borderColor": "#ffffff",
+   "style": "framed_lagoon",
+   "labels": false,
+   "roads": true,
+   "view": {
+    "x": 0.4791666666666667,
+    "y": 0.418101271814836,
+    "s": 1.1648745519713291e-05
+   },
+   "band": {
+    "pos": "bottom",
+    "h": 196,
+    "color": "#ffffff",
+    "fade": false
+   },
+   "route": {
+    "source": "plan",
+    "line": "hidden",
+    "segments": {},
+    "color": "#e0482f",
+    "width": 3,
+    "dash": "solid",
+    "marker": "none",
+    "markerColor": "#18181b",
+    "names": true,
+    "nameSize": 13,
+    "font": "inter",
+    "flights": true,
+    "recorded": null
+   },
+   "gps": true,
+   "shape": null,
+   "credit": "bottom",
+   "rule": false,
+   "steps": {
+    "b": {
+     "name": "The sea"
+    }
+   },
+   "photos": [
+    {
+     "id": "p0",
+     "src": {
+      "file": 0
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 193.625,
+     "y": 145.11300505050508,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p1",
+     "src": {
+      "file": 1
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "b",
+     "x": 806.375,
+     "y": 1053.9733270202032,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p2",
+     "src": {
+      "file": 2
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 387.125,
+     "y": 559.6808712121216,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": "",
+     "lat": 28.5,
+     "lng": -8
+    }
+   ],
+   "frame": {
+    "shape": "rect",
+    "size": "M",
+    "outline": {
+     "color": "#ffffff",
+     "width": 4
+    }
+   },
+   "texts": {
+    "title": {
+     "text": "Morocco",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": true,
+     "color": "#18181b",
+     "align": "center",
+     "caps": true,
+     "spacing": 0.04,
+     "size": 56
+    },
+    "subtitle": {
+     "text": "Down the coast",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 29
+    },
+    "dates": {
+     "text": "April 3 – 7, 2026",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 25,
+     "auto": true
+    },
+    "coords": {
+     "text": "",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 24
+    },
+    "description": {
+     "text": "Une semaine.",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.02,
+     "size": 18
+    }
+   },
+   "kept": {
+    "margin": {
+     "border": 0,
+     "borderColor": "#ffffff"
+    },
+    "classic": {
+     "labels": true,
+     "rule": false,
+     "band": {
+      "pos": "bottom",
+      "h": 215,
+      "color": "#ffffff",
+      "fade": false
+     },
+     "route": {
+      "color": "#d1382c",
+      "markerColor": "#1d232b",
+      "width": 4.5,
+      "marker": "number",
+      "line": "curve",
+      "font": "outfit",
+      "nameSize": 15
+     },
+     "coords": false,
+     "texts": {
+      "title": {
+       "font": "outfit",
+       "bold": true,
+       "align": "left",
+       "size": 84,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "subtitle": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 28,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "dates": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 24,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "coords": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 17,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "description": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 20,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      }
+     },
+     "style": "light",
+     "paper": "a3/portrait",
+     "moved": {}
+    }
+   }
+  },
+  "changedInside": {
+   "v": 1,
+   "format": "a3",
+   "orient": "portrait",
+   "border": 52,
+   "borderColor": "#ffffff",
+   "style": "framed_lagoon",
+   "labels": false,
+   "roads": true,
+   "view": {
+    "x": 0.4792831541218638,
+    "y": 0.418101271814836,
+    "s": 1.1648745519713291e-05
+   },
+   "band": {
+    "pos": "bottom",
+    "h": 196,
+    "color": "#ffffff",
+    "fade": false
+   },
+   "route": {
+    "source": "plan",
+    "line": "straight",
+    "segments": {},
+    "color": "#7700cc",
+    "width": 3,
+    "dash": "solid",
+    "marker": "dot",
+    "markerColor": "#18181b",
+    "names": true,
+    "nameSize": 13,
+    "font": "inter",
+    "flights": true,
+    "recorded": null
+   },
+   "gps": true,
+   "shape": null,
+   "credit": "bottom",
+   "rule": false,
+   "steps": {
+    "b": {
+     "name": "The sea"
+    }
+   },
+   "photos": [
+    {
+     "id": "p0",
+     "src": {
+      "file": 0
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 193.625,
+     "y": 145.11300505050508,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p1",
+     "src": {
+      "file": 1
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "b",
+     "x": 806.375,
+     "y": 1053.9733270202032,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p2",
+     "src": {
+      "file": 2
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 387.125,
+     "y": 559.6808712121216,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": "",
+     "lat": 28.5,
+     "lng": -8
+    }
+   ],
+   "frame": {
+    "shape": "rect",
+    "size": "M",
+    "outline": {
+     "color": "#ffffff",
+     "width": 4
+    }
+   },
+   "texts": {
+    "title": {
+     "text": "Morocco",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": true,
+     "color": "#18181b",
+     "align": "center",
+     "caps": true,
+     "spacing": 0.04,
+     "size": 56
+    },
+    "subtitle": {
+     "text": "Down the coast",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 29
+    },
+    "dates": {
+     "text": "April 3 – 7, 2026",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 25,
+     "auto": true
+    },
+    "coords": {
+     "text": "",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 24
+    },
+    "description": {
+     "text": "Une semaine.",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.02,
+     "size": 18
+    }
+   },
+   "kept": {
+    "margin": {
+     "border": 0,
+     "borderColor": "#ffffff"
+    },
+    "classic": {
+     "labels": true,
+     "rule": false,
+     "band": {
+      "pos": "bottom",
+      "h": 215,
+      "color": "#f3e8cf",
+      "fade": false
+     },
+     "route": {
+      "color": "#8c2f1b",
+      "markerColor": "#3f2b14",
+      "width": 4.5,
+      "marker": "number",
+      "line": "curve",
+      "font": "outfit",
+      "nameSize": 15
+     },
+     "coords": false,
+     "texts": {
+      "title": {
+       "font": "outfit",
+       "bold": true,
+       "align": "left",
+       "size": 84,
+       "color": "#3f2b14",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "subtitle": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 28,
+       "color": "#3f2b14",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "dates": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 24,
+       "color": "#3f2b14",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "coords": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 17,
+       "color": "#3f2b14",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "description": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 20,
+       "color": "#3f2b14",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      }
+     },
+     "style": "sepia",
+     "paper": "a3/portrait",
+     "moved": {}
+    }
+   }
+  },
+  "heart": {
+   "v": 1,
+   "format": "a3",
+   "orient": "portrait",
+   "border": 50,
+   "borderColor": "#ffffff",
+   "style": "framed_lagoon",
+   "labels": false,
+   "roads": true,
+   "view": {
+    "x": 0.4791666666666667,
+    "y": 0.4217619926575857,
+    "s": 2.9365394839007932e-05
+   },
+   "band": {
+    "pos": "bottom",
+    "h": 196,
+    "color": "#ffffff",
+    "fade": false
+   },
+   "route": {
+    "source": "plan",
+    "line": "straight",
+    "segments": {},
+    "color": "#e0482f",
+    "width": 3,
+    "dash": "solid",
+    "marker": "dot",
+    "markerColor": "#18181b",
+    "names": true,
+    "nameSize": 13,
+    "font": "inter",
+    "flights": true,
+    "recorded": null
+   },
+   "gps": true,
+   "shape": {
+    "kind": "heart",
+    "view": {
+     "x": 0.4791666666666667,
+     "y": 0.418101271814836,
+     "s": 1.1648745519713291e-05
+    }
+   },
+   "credit": "bottom",
+   "rule": false,
+   "steps": {
+    "b": {
+     "name": "The sea"
+    }
+   },
+   "photos": [
+    {
+     "id": "p0",
+     "src": {
+      "file": 0
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 380.6533481319226,
+     "y": 306.66022924376597,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p1",
+     "src": {
+      "file": 1
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "b",
+     "x": 619.3466518680775,
+     "y": 772.817219612288,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p2",
+     "src": {
+      "file": 2
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 459.058980050739,
+     "y": 473.87800118077985,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": "",
+     "lat": 28.5,
+     "lng": -8
+    }
+   ],
+   "frame": {
+    "shape": "rect",
+    "size": "M",
+    "outline": {
+     "color": "#ffffff",
+     "width": 4
+    }
+   },
+   "texts": {
+    "title": {
+     "text": "Morocco",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": true,
+     "color": "#18181b",
+     "align": "center",
+     "caps": true,
+     "spacing": 0.04,
+     "size": 56
+    },
+    "subtitle": {
+     "text": "Down the coast",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 29
+    },
+    "dates": {
+     "text": "April 3 – 7, 2026",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 25,
+     "auto": true
+    },
+    "coords": {
+     "text": "",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 24
+    },
+    "description": {
+     "text": "Une semaine.",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.02,
+     "size": 18
+    }
+   },
+   "kept": {
+    "margin": {
+     "border": 0,
+     "borderColor": "#ffffff"
+    },
+    "classic": {
+     "labels": true,
+     "rule": false,
+     "band": {
+      "pos": "bottom",
+      "h": 215,
+      "color": "#ffffff",
+      "fade": false
+     },
+     "route": {
+      "color": "#d1382c",
+      "markerColor": "#1d232b",
+      "width": 4.5,
+      "marker": "number",
+      "line": "curve",
+      "font": "outfit",
+      "nameSize": 15
+     },
+     "coords": false,
+     "texts": {
+      "title": {
+       "font": "outfit",
+       "bold": true,
+       "align": "left",
+       "size": 84,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "subtitle": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 28,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "dates": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 24,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "coords": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 17,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "description": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 20,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      }
+     },
+     "style": "light",
+     "paper": "a3/portrait",
+     "moved": {}
+    }
+   }
+  },
+  "world": {
+   "v": 1,
+   "format": "a3",
+   "orient": "portrait",
+   "border": 50,
+   "borderColor": "#ffffff",
+   "style": "framed_lagoon",
+   "labels": false,
+   "roads": true,
+   "view": {
+    "x": 0.4188888888888889,
+    "y": 0.4810833324554734,
+    "s": 0.0011737089201877935
+   },
+   "band": {
+    "pos": "bottom",
+    "h": 196,
+    "color": "#ffffff",
+    "fade": false
+   },
+   "route": {
+    "source": "plan",
+    "line": "straight",
+    "segments": {},
+    "color": "#e0482f",
+    "width": 3,
+    "dash": "solid",
+    "marker": "dot",
+    "markerColor": "#18181b",
+    "names": true,
+    "nameSize": 13,
+    "font": "inter",
+    "flights": true,
+    "recorded": null
+   },
+   "gps": true,
+   "shape": {
+    "kind": "world",
+    "view": {
+     "x": 0.4791666666666667,
+     "y": 0.418101271814836,
+     "s": 1.1648745519713291e-05
+    }
+   },
+   "credit": "bottom",
+   "rule": false,
+   "steps": {
+    "b": {
+     "name": "The sea"
+    }
+   },
+   "photos": [
+    {
+     "id": "p0",
+     "src": {
+      "file": 0
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 551.905,
+     "y": 561.1350794778407,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p1",
+     "src": {
+      "file": 1
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "b",
+     "x": 550.8083333333334,
+     "y": 743.4960040569181,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p2",
+     "src": {
+      "file": 2
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 556.5291025641018,
+     "y": 569.7884616694666,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": "",
+     "lat": 28.5,
+     "lng": -8
+    }
+   ],
+   "frame": {
+    "shape": "rect",
+    "size": "M",
+    "outline": {
+     "color": "#ffffff",
+     "width": 4
+    }
+   },
+   "texts": {
+    "title": {
+     "text": "Morocco",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": true,
+     "color": "#18181b",
+     "align": "center",
+     "caps": true,
+     "spacing": 0.04,
+     "size": 56
+    },
+    "subtitle": {
+     "text": "Down the coast",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 29
+    },
+    "dates": {
+     "text": "April 3 – 7, 2026",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 25,
+     "auto": true
+    },
+    "coords": {
+     "text": "",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 24
+    },
+    "description": {
+     "text": "Une semaine.",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.02,
+     "size": 18
+    }
+   },
+   "kept": {
+    "margin": {
+     "border": 0,
+     "borderColor": "#ffffff"
+    },
+    "classic": {
+     "labels": true,
+     "rule": false,
+     "band": {
+      "pos": "bottom",
+      "h": 215,
+      "color": "#ffffff",
+      "fade": false
+     },
+     "route": {
+      "color": "#d1382c",
+      "markerColor": "#1d232b",
+      "width": 4.5,
+      "marker": "number",
+      "line": "curve",
+      "font": "outfit",
+      "nameSize": 15
+     },
+     "coords": false,
+     "texts": {
+      "title": {
+       "font": "outfit",
+       "bold": true,
+       "align": "left",
+       "size": 84,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "subtitle": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 28,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "dates": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 24,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "coords": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 17,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "description": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 20,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      }
+     },
+     "style": "light",
+     "paper": "a3/portrait",
+     "moved": {}
+    }
+   }
+  },
+  "leftBefore": {
+   "v": 1,
+   "format": "a3",
+   "orient": "portrait",
+   "border": 0,
+   "borderColor": "#ffffff",
+   "style": "light",
+   "labels": true,
+   "roads": true,
+   "view": {
+    "x": 0.4791666666666667,
+    "y": 0.418101271814836,
+    "s": 1.1648745519713291e-05
+   },
+   "band": {
+    "pos": "bottom",
+    "h": 215,
+    "color": "#ffffff",
+    "fade": false
+   },
+   "route": {
+    "source": "plan",
+    "line": "curve",
+    "segments": {},
+    "color": "#d1382c",
+    "width": 4.5,
+    "dash": "solid",
+    "marker": "number",
+    "markerColor": "#1d232b",
+    "names": true,
+    "nameSize": 15,
+    "font": "outfit",
+    "flights": true,
+    "recorded": null
+   },
+   "gps": true,
+   "shape": null,
+   "credit": "bottom",
+   "rule": false,
+   "steps": {
+    "b": {
+     "name": "The sea"
+    }
+   },
+   "photos": [
+    {
+     "id": "p0",
+     "src": {
+      "file": 0
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 193.625,
+     "y": 145.11300505050508,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p1",
+     "src": {
+      "file": 1
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "b",
+     "x": 806.375,
+     "y": 1053.9733270202032,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p2",
+     "src": {
+      "file": 2
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 387.125,
+     "y": 559.6808712121216,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": "",
+     "lat": 28.5,
+     "lng": -8
+    }
+   ],
+   "frame": {
+    "shape": "rect",
+    "size": "M",
+    "outline": {
+     "color": "#ffffff",
+     "width": 4
+    }
+   },
+   "texts": {
+    "title": {
+     "text": "Morocco",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "outfit",
+     "bold": true,
+     "color": "#1d232b",
+     "align": "left",
+     "caps": false,
+     "spacing": 0,
+     "size": 84
+    },
+    "subtitle": {
+     "text": "Down the coast",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "outfit",
+     "bold": false,
+     "color": "#1d232b",
+     "align": "left",
+     "caps": false,
+     "spacing": 0,
+     "size": 28
+    },
+    "dates": {
+     "text": "April 3 – 7, 2026",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "outfit",
+     "bold": false,
+     "color": "#1d232b",
+     "align": "left",
+     "caps": false,
+     "spacing": 0,
+     "size": 24,
+     "auto": true
+    },
+    "coords": {
+     "text": "",
+     "on": false,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "outfit",
+     "bold": false,
+     "color": "#1d232b",
+     "align": "left",
+     "caps": false,
+     "spacing": 0,
+     "size": 17
+    },
+    "description": {
+     "text": "Une semaine.",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "outfit",
+     "bold": false,
+     "color": "#1d232b",
+     "align": "left",
+     "caps": false,
+     "spacing": 0,
+     "size": 20
+    }
+   },
+   "kept": {
+    "margin": {
+     "border": 0,
+     "borderColor": "#ffffff"
+    },
+    "classic": {
+     "labels": true,
+     "rule": false,
+     "band": {
+      "pos": "bottom",
+      "h": 215,
+      "color": "#ffffff",
+      "fade": false
+     },
+     "route": {
+      "color": "#d1382c",
+      "markerColor": "#1d232b",
+      "width": 4.5,
+      "marker": "number",
+      "line": "curve",
+      "font": "outfit",
+      "nameSize": 15
+     },
+     "coords": false,
+     "texts": {
+      "title": {
+       "font": "outfit",
+       "bold": true,
+       "align": "left",
+       "size": 84,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "subtitle": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 28,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "dates": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 24,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "coords": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 17,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "description": {
+       "font": "outfit",
+       "bold": false,
+       "align": "left",
+       "size": 20,
+       "color": "#1d232b",
+       "caps": false,
+       "spacing": 0,
+       "x": null,
+       "y": null,
+       "w": null
+      }
+     },
+     "style": "light",
+     "paper": "a3/portrait",
+     "moved": {}
+    },
+    "framed": {
+     "labels": false,
+     "rule": false,
+     "band": {
+      "pos": "bottom",
+      "h": 196,
+      "color": "#ffffff",
+      "fade": false
+     },
+     "route": {
+      "color": "#e0482f",
+      "markerColor": "#18181b",
+      "width": 3,
+      "marker": "dot",
+      "line": "straight",
+      "font": "inter",
+      "nameSize": 13
+     },
+     "coords": true,
+     "texts": {
+      "title": {
+       "font": "inter",
+       "bold": true,
+       "align": "center",
+       "size": 56,
+       "color": "#18181b",
+       "caps": true,
+       "spacing": 0.04,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "subtitle": {
+       "font": "inter",
+       "bold": false,
+       "align": "center",
+       "size": 29,
+       "color": "#18181b",
+       "caps": false,
+       "spacing": 0.06,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "dates": {
+       "font": "inter",
+       "bold": false,
+       "align": "center",
+       "size": 25,
+       "color": "#18181b",
+       "caps": false,
+       "spacing": 0.06,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "coords": {
+       "font": "inter",
+       "bold": false,
+       "align": "center",
+       "size": 24,
+       "color": "#18181b",
+       "caps": false,
+       "spacing": 0.06,
+       "x": null,
+       "y": null,
+       "w": null
+      },
+      "description": {
+       "font": "inter",
+       "bold": false,
+       "align": "center",
+       "size": 18,
+       "color": "#18181b",
+       "caps": false,
+       "spacing": 0.02,
+       "x": null,
+       "y": null,
+       "w": null
+      }
+     },
+     "border": 50,
+     "borderColor": "#ffffff",
+     "style": "framed_lagoon",
+     "paper": "a3/portrait",
+     "moved": {}
+    }
+   }
+  },
+  "withoutMemory": {
+   "v": 1,
+   "format": "a3",
+   "orient": "portrait",
+   "border": 50,
+   "borderColor": "#ffffff",
+   "style": "framed_lagoon",
+   "labels": false,
+   "roads": true,
+   "view": {
+    "x": 0.4791666666666667,
+    "y": 0.418101271814836,
+    "s": 1.1648745519713291e-05
+   },
+   "band": {
+    "pos": "bottom",
+    "h": 196,
+    "color": "#ffffff",
+    "fade": false
+   },
+   "route": {
+    "source": "plan",
+    "line": "straight",
+    "segments": {},
+    "color": "#e0482f",
+    "width": 3,
+    "dash": "solid",
+    "marker": "dot",
+    "markerColor": "#18181b",
+    "names": true,
+    "nameSize": 13,
+    "font": "inter",
+    "flights": true,
+    "recorded": null
+   },
+   "gps": true,
+   "shape": null,
+   "credit": "bottom",
+   "rule": false,
+   "steps": {
+    "b": {
+     "name": "The sea"
+    }
+   },
+   "photos": [
+    {
+     "id": "p0",
+     "src": {
+      "file": 0
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 193.625,
+     "y": 145.11300505050508,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p1",
+     "src": {
+      "file": 1
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "b",
+     "x": 806.375,
+     "y": 1053.9733270202032,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": ""
+    },
+    {
+     "id": "p2",
+     "src": {
+      "file": 2
+     },
+     "name": "",
+     "w": 3000,
+     "h": 2000,
+     "step": "a",
+     "x": 387.125,
+     "y": 559.6808712121216,
+     "rot": 0,
+     "crop": {
+      "zoom": 1,
+      "fx": 0.5,
+      "fy": 0.5,
+      "ratio": null
+     },
+     "shape": "rect",
+     "size": 190,
+     "outline": {
+      "color": "#ffffff",
+      "width": 4
+     },
+     "link": true,
+     "hidden": false,
+     "caption": "",
+     "lat": 28.5,
+     "lng": -8
+    }
+   ],
+   "frame": {
+    "shape": "rect",
+    "size": "M",
+    "outline": {
+     "color": "#ffffff",
+     "width": 4
+    }
+   },
+   "texts": {
+    "title": {
+     "text": "Morocco",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": true,
+     "color": "#18181b",
+     "align": "center",
+     "caps": true,
+     "spacing": 0.04,
+     "size": 56
+    },
+    "subtitle": {
+     "text": "Down the coast",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 29
+    },
+    "dates": {
+     "text": "April 3 – 7, 2026",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 25,
+     "auto": true
+    },
+    "coords": {
+     "text": "",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.06,
+     "size": 24
+    },
+    "description": {
+     "text": "Une semaine.",
+     "on": true,
+     "x": null,
+     "y": null,
+     "w": null,
+     "font": "inter",
+     "bold": false,
+     "color": "#18181b",
+     "align": "center",
+     "caps": false,
+     "spacing": 0.02,
+     "size": 18
+    }
+   }
+  }
+ }
+}

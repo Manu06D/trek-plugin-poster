@@ -1,0 +1,32 @@
+{
+  "name": "trip-poster",
+  "version": "0.9.3",
+  "description": "TREK plugin: turn a trip into a printable poster",
+  "private": true,
+  "homepage": "https://github.com/Manu06D/trek-plugin-poster",
+  "repository": { "type": "git", "url": "git+https://github.com/Manu06D/trek-plugin-poster.git" },
+  "type": "commonjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && trek-plugin dev",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:ui": "node test/ui.browser.mjs",
+    "samples": "node scripts/samples.mjs",
+    "validate": "trek-plugin validate",
+    "pack": "npm run build && trek-plugin pack"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@fontsource/caveat": "^6.0.1",
+    "@fontsource/inter": "^6.0.1",
+    "@fontsource/lora": "^6.0.1",
+    "@fontsource/oswald": "^6.0.1",
+    "@fontsource/outfit": "^6.0.0",
+    "@fontsource/playfair-display": "^6.0.1",
+    "@mapbox/vector-tile": "^3.0.0",
+    "esbuild": "^0.28.2",
+    "pbf": "^5.2.1",
+    "playwright-core": "^1.66.1",
+    "trek-plugin-sdk": "^1.10.3"
+  }
+}
