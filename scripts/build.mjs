@@ -35,5 +35,6 @@ for (const name of [...FONTS.map(([n]) => `@fontsource/${n}`), 'pbf', '@mapbox/v
   licences += `==== ${name} ${pkg.version} (${pkg.license})\n\n${fs.readFileSync(path.join(dir, file), 'utf8').replace(/\r/g, '').trim()}\n\n`
 }
 licences += `==== Poster themes: palettes of maptoposter, https://github.com/originalankur/maptoposter (MIT)\n\n${fs.readFileSync(at('src/themes/LICENSE'), 'utf8').replace(/\r/g, '').trim()}\n`
+licences += `\n==== Transport icons: Lucide, https://lucide.dev (ISC)\n\n${fs.readFileSync(at('src/icons/LICENSE'), 'utf8').replace(/\r/g, '').trim()}\n`
 fs.writeFileSync(at('client/LICENSES.txt'), licences)
 console.log('client/app.js', Math.round(fs.statSync(at('client/app.js')).size / 1024), 'kB')

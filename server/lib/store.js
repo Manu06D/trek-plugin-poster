@@ -1,5 +1,9 @@
 // The plugin's own database: one poster per user and trip, plus the photos and recorded line that
 // user added to it. Every statement is bound to the user id of the request.
+//
+// A poster without a trip is kept in the same tables under a negative number drawn at random, which no trip can have. It
+// needs no change to the tables, and it has no one but its author: whether they may open it is whether it is theirs.
+const { randomInt } = require('node:crypto')
 const MB = 1024 * 1024
 const LIMITS = {
   doc: 95000, // TREK refuses a request body above 100 kB
@@ -7,6 +11,7 @@ const LIMITS = {
   asset: 8 * MB,
   user: 80 * MB,
   total: 220 * MB, // TREK caps the whole database at 256 MB
+  free: 60, // posters without a trip, for one person
 }
 
 class StoreError extends Error {
@@ -15,6 +20,9 @@ class StoreError extends Error {
 
 /** Postgres wants $1, $2 where SQLite wants ?. No statement here holds a literal question mark. */
 const numbered = (sql) => { let n = 0; return sql.replace(/\?/g, () => `$${++n}`) }
+
+/** What a poster without a trip says of itself, checked: its name, its dates and how many steps it has. */
+const aboutFree = (doc) => ({ name: String(doc?.free?.name ?? '').slice(0, 200), start: doc?.free?.start ?? null, end: doc?.free?.end ?? null, steps: doc?.free?.steps?.length ?? 0 })
 
 const MIGRATIONS = [
   ['001_posters', 'CREATE TABLE IF NOT EXISTS posters (user_id INTEGER NOT NULL, trip_id INTEGER NOT NULL, doc TEXT NOT NULL, rev INTEGER NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, trip_id))'],
@@ -55,7 +63,30 @@ function store(ctx) {
 
   return {
     async list(user) {
-      return (await query('SELECT trip_id, updated_at FROM posters WHERE user_id = ?', user)).map((r) => ({ trip: Number(r.trip_id), updated: r.updated_at }))
+      return (await query('SELECT trip_id, updated_at FROM posters WHERE user_id = ? AND trip_id > 0', user)).map((r) => ({ trip: Number(r.trip_id), updated: r.updated_at }))
+    },
+
+    /** The posters without a trip, the last changed first. */
+    async listFree(user) {
+      const rows = await query('SELECT trip_id, doc, updated_at FROM posters WHERE user_id = ? AND trip_id < 0 ORDER BY updated_at DESC', user)
+      return rows.map((r) => ({ id: Number(r.trip_id), ...aboutFree(JSON.parse(r.doc)), updated: r.updated_at }))
+    },
+    async addFree(user, doc, now) {
+      const [{ n }] = await query('SELECT COUNT(*) AS n FROM posters WHERE user_id = ? AND trip_id < 0', user)
+      if (Number(n) >= LIMITS.free) throw new StoreError(413, 'tooManyFree')
+      // Never a number used before: a window left open on a deleted poster must not write over another one.
+      const id = -randomInt(1, 2 ** 31 - 1)
+      await this.save(user, id, doc, 0, now)
+      return id
+    },
+    /** Another name; the title follows if it still was the name. */
+    async renameFree(user, id, name, now) {
+      const { doc, rev } = await this.load(user, id) ?? {}
+      if (!doc) throw new StoreError(403, 'forbidden')
+      const title = doc.texts?.title
+      if (title && title.text === doc.free.name) title.text = name
+      doc.free.name = name
+      return this.save(user, id, doc, rev, now)
     },
 
     async load(user, trip) {

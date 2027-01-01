@@ -37,7 +37,19 @@ export const dawarichTracks = () => ({
 export function fixtures(copies = 0) {
   const all = base(copies)
   all.trips[3] = sicily()
+  all.trips[4] = crossing()
   return all
+}
+/** Made up: by plane, train, boat and car, as TREK keeps it. */
+function crossing() {
+  const stops = [['Paris', 48.8566, 2.3522, 1], ['Roma', 41.9028, 12.4964, 1], ['Napoli', 40.8518, 14.2681, 3], ['Palermo', 38.1157, 13.3615, 5], ['Catania', 37.5023, 15.0873, 6], ['Athína', 37.9838, 23.7275, 8]]
+  const day = (d) => `2026-06-${String(d).padStart(2, '0')}`, places = stops.map(([name, lat, lng], i) => ({ id: 401 + i, trip_id: 4, name, lat, lng }))
+  const booking = (id, type, from, to, ...ends) => ({ id, trip_id: 4, type, status: 'confirmed', day_id: 4100 + from, end_day_id: 4100 + to, endpoints: ends.map(([lat, lng], i) => ({ id: id * 10 + i, reservation_id: id, role: ['from', 'to'][i], sequence: i, lat, lng })) })
+  return {
+    members: [1], data: { id: 4, user_id: 1, title: 'Mare Nostrum', start_date: day(1), end_date: day(8), currency: 'EUR', owner_username: 'camille' }, places, files: [],
+    reservations: [booking(1, 'flight', 1, 1, [49.0097, 2.5479], [41.8003, 12.2389]), booking(2, 'train', 3, 3, [41.901, 12.502], [40.853, 14.272]), booking(3, 'ferry', 4, 5, [40.84, 14.262], [38.128, 13.367]), booking(4, 'flight', 8, 8, [37.4668, 15.0664], [37.9356, 23.9484])],
+    days: Array.from({ length: 8 }, (_, d) => ({ id: 4101 + d, trip_id: 4, day_number: d + 1, date: day(d + 1), default_transport_mode: d === 5 ? 'driving' : null, notes_items: [], assignments: stops.flatMap(([, , , on], i) => (on === d + 1 ? [{ id: 4000 + i, day_id: 4101 + d, order_index: i, place: places[i] }] : [])) })),
+  }
 }
 /** A made-up week around Sicily. */
 function sicily() {

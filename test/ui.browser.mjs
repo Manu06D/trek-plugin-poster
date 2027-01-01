@@ -8,7 +8,7 @@ import { gpx } from '../scripts/samples.mjs'
 import { sample, start } from './dev.mjs'
 
 const PORT = 4393
-const dev = await start(PORT, 22)
+const dev = await start(PORT, 25)
 const OUT = path.join(import.meta.dirname, '../.dev')
 fs.mkdirSync(OUT, { recursive: true })
 const near = (a, b, d = .01) => assert.ok(Math.abs(a - b) <= d, `${a} is not near ${b}`)
@@ -94,7 +94,290 @@ const drop = (a, name) => a.frame.evaluate(({ name, data }) => {
   document.querySelector('.desk').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: d }))
 }, { name, data: fs.readFileSync(sample(name)).toString('base64') })
 
+const legGrip = (a, key) => a.frame.locator(`.grip[data-id="leg:${key}"]`)
+// -- posters without a trip
+const PLACES = {
+  paris: [{ name: 'Paris', where: 'Île-de-France, France', lat: 48.8566, lng: 2.3522, extent: [2.22, 48.9, 2.47, 48.81] }, { name: 'Paris', where: 'Texas, United States', lat: 33.66, lng: -95.55 }],
+  lyon: [{ name: 'Lyon', where: 'Auvergne-Rhône-Alpes, France', lat: 45.7578, lng: 4.832 }],
+  annecy: [{ name: 'Annecy', where: 'Haute-Savoie, France', lat: 45.8992, lng: 6.1294 }],
+  islande: [{ name: 'Islande', where: '', lat: 64.98, lng: -18.1, extent: [-24.6, 66.6, -13.4, 63.3] }],
+}
+/** The search is answered here: the real one is not for tests. Words without an answer fail as when it is down. */
+const places = (asked = []) => (page) => page.route(/\/places\?/, (r) => {
+  const q = new URL(r.request().url()).searchParams.get('q'); asked.push(q)
+  const list = q === 'rien' ? [] : PLACES[q.toLowerCase()]
+  return r.fulfill({ contentType: 'application/json', body: JSON.stringify(list ? { ok: true, places: list } : { ok: false, error: 'search.unreachable' }) })
+})
+const stepNames = async (a) => { const { doc } = await a.peek(); return doc.free.steps.map((s) => doc.steps[s.key]?.name ?? s.name) }
+async function blank({ name, from, to, ...more }) {
+  const a = await dev.open({ trip: null, ...more }), f = a.frame
+  // TREK's settings reach the page just after its first drawing.
+  await f.waitForFunction((l) => document.documentElement.lang === l && document.getElementById('new-free'), more.locale ?? 'en'); await a.page.waitForTimeout(200)
+  for (let i = 0; i < 5 && !await f.locator('#ask-name').count(); i++) { await f.click('#new-free'); await f.waitForSelector('#ask-name', { timeout: 1000 }).catch(() => {}) } // the list may have been drawn again meanwhile
+  await f.fill('#ask-name', name)
+  if (from) { await f.fill('#ask-from', from); await f.fill('#ask-to', to ?? '') }
+  await f.click('#ask-ok'); await f.waitForFunction(() => globalThis.__poster?.(), null, { timeout: 15000 }); await a.ready()
+  return a
+}
+async function find(a, q, i = 0) {
+  const n = (await a.peek()).doc.free.steps.length
+  await a.frame.fill('#place-q', q); await a.page.keyboard.press('Enter'); await a.frame.locator('.found li > button:first-child').nth(i).click()
+  assert.equal((await a.peek()).doc.free.steps.length, n + 1)
+}
+const rowOf = (f, name) => f.locator('.trips-free li').filter({ hasText: name })
 const CASES = {
+  async 'a blank poster: created, steps searched, renamed, reordered, removed; lines, photo; found again, exported, renamed, deleted'() {
+    const asked = [], a = await blank({ name: 'Alpes en train', from: '2026-06-01', to: '2026-06-04', locale: 'fr', before: places(asked) }), f = a.frame
+    assert.equal(await f.locator('[data-tab=route]').getAttribute('aria-selected'), 'true', 'starts where steps are added')
+    assert.match((await a.peek()).doc.texts.dates.text, /juin 2026/)
+    await find(a, 'Paris'); await find(a, 'Lyon'); await find(a, 'Annecy')
+    assert.equal(await f.evaluate(() => document.activeElement.id), 'place-q', 'ready for the next one')
+    assert.deepEqual(asked, ['Paris', 'Lyon', 'Annecy'], 'only when asked')
+    await a.ready()
+    await a.page.screenshot({ path: path.join(OUT, 'free-steps-fr.png') })
+    const [k0, k1, k2] = (await a.peek()).doc.free.steps.map((s) => s.key)
+    await f.locator(`#up-${k2}`).focus(); await a.page.keyboard.press('Enter')
+    assert.deepEqual(await stepNames(a), ['Paris', 'Annecy', 'Lyon'])
+    assert.equal(await f.evaluate(() => document.activeElement.id), `up-${k2}`)
+    await a.page.keyboard.press('Enter'); assert.deepEqual(await stepNames(a), ['Annecy', 'Paris', 'Lyon'])
+    assert.equal(await f.evaluate(() => document.activeElement.id), `down-${k2}`, 'the first cannot go higher')
+    await f.click(`#down-${k2}`); await f.click(`#down-${k2}`); assert.deepEqual(await stepNames(a), ['Paris', 'Lyon', 'Annecy'])
+    await f.click(`#drop-${k1}`); assert.deepEqual(await stepNames(a), ['Paris', 'Annecy'])
+    await a.page.keyboard.press('Control+z'); assert.deepEqual(await stepNames(a), ['Paris', 'Lyon', 'Annecy'])
+    const name = f.locator('.steps .head input:not([type=checkbox])').first(); await name.fill('Gare de Lyon'); await name.blur()
+    assert.deepEqual(await stepNames(a), ['Gare de Lyon', 'Lyon', 'Annecy'])
+    // The lines, as for a trip; nothing is known of the transports.
+    await f.locator('#leg-show-both').check({ force: true }); assert.equal(await f.locator('#leg-icon-auto').count(), 0)
+    await f.locator('#leg-icon-train').check({ force: true }); await f.fill('#leg-text', 'TGV'); await drawn(a)
+    assert.deepEqual((await a.peek()).labels.map((l) => [l.icon, l.words]), [['train', 'TGV'], ['train', 'TGV']])
+    await f.click('[data-tab=photos]'); assert.equal(await f.getByText('Depuis les fichiers du voyage').count(), 0)
+    await add(a, ['lisbon-tram'])
+    await f.click('[data-tab=page]'); await f.selectOption('#format', 'a4'); await f.click('[data-tab=map]'); await f.click('[data-style=theme_autumn]'); await a.ready()
+    let off = await exportAgainstEditor(a); assert.ok(off.page < 5, JSON.stringify(off))
+    await a.page.screenshot({ path: path.join(OUT, 'free-editor-fr.png') })
+    await a.saved(); const { doc } = await a.peek()
+    // Back to the list, then again.
+    await f.click('#back'); const row = rowOf(f, 'Alpes en train'); await row.waitFor()
+    assert.match(await row.innerText(), /3 étapes/)
+    await row.locator('button').first().click(); await f.waitForFunction(() => globalThis.__poster?.(), null, { timeout: 15000 }); await a.ready()
+    assert.deepEqual((await a.peek()).doc, doc)
+    off = await exportAgainstEditor(a); assert.ok(off.page < 5, JSON.stringify(off))
+    await makePdf(f, async (r) => assert.equal(Buffer.from(await r.arrayBuffer()).subarray(0, 5).toString(), '%PDF-'))
+    await f.locator('dialog .end button').first().click()
+    await f.click('#back'); await row.waitFor(); await row.locator('[data-act=rename]').click(); await f.fill('#ask-name', 'Alpes 2026'); await a.page.keyboard.press('Enter')
+    const renamed = rowOf(f, 'Alpes 2026'); await renamed.waitFor(); assert.equal(await rowOf(f, 'Alpes en train').count(), 0)
+    await a.page.screenshot({ path: path.join(OUT, 'free-list-fr.png') })
+    a.page.once('dialog', (d) => d.dismiss()); await renamed.locator('[data-act=remove]').click(); await a.page.waitForTimeout(300); assert.equal(await renamed.count(), 1, 'asked first')
+    a.page.once('dialog', (d) => d.accept()); await renamed.locator('[data-act=remove]').click(); await renamed.waitFor({ state: 'detached' })
+    assert.deepEqual(a.problems, [])
+  },
+  async 'a blank poster: steps chosen on the map with the mouse and with the keyboard, typed positions, a search that fails'() {
+    const a = await blank({ name: 'By hand', before: places() }), f = a.frame, pan = f.locator('.pan')
+    assert.deepEqual([(await a.peek()).doc.free.start, (await a.peek()).doc.texts.dates.text], [null, ''])
+    await f.fill('#place-q', 'nowhere'); await f.click('#place-go'); await f.waitForSelector('#free-add .error')
+    await f.fill('#place-q', 'rien'); await f.click('#place-go'); await f.getByText('Nothing found').waitFor()
+    await f.fill('#place-q', 'Paris'); await f.click('#place-go'); await f.locator('.found .icon').first().click(); await a.ready()
+    assert.equal((await a.peek()).doc.free.steps.length, 0, 'only the map moved')
+    const view = (await a.peek()).doc.view, box = await pan.boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y]
+    await f.click('#pick'); await a.page.mouse.click(...at(.35, .3)); await a.page.mouse.click(...at(.65, .55))
+    let { doc } = await a.peek()
+    assert.equal(doc.free.steps.length, 2); assert.deepEqual(doc.view, view, 'the map stays under the pointer')
+    for (const s of doc.free.steps) { near(s.lat, 48.86, .5); near(s.lng, 2.35, .5); assert.ok(s.name) }
+    assert.ok(doc.free.steps[0].lng < doc.free.steps[1].lng && doc.free.steps[0].lat > doc.free.steps[1].lat)
+    await a.page.mouse.move(...at(.5, .4)); await a.page.mouse.down(); await a.page.mouse.move(...at(.6, .5), { steps: 5 }); await a.page.mouse.up()
+    doc = (await a.peek()).doc; assert.equal(doc.free.steps.length, 2, 'a drag still moves the map'); assert.notDeepEqual(doc.view, view)
+    await pan.focus(); await a.page.keyboard.press('ArrowRight'); await drawn(a); assert.ok(await f.locator('.cross').isVisible())
+    await a.page.screenshot({ path: path.join(OUT, 'free-pick.png') })
+    await a.page.keyboard.press('Enter'); assert.equal((await a.peek()).doc.free.steps.length, 3)
+    await a.page.keyboard.press('Escape'); assert.equal(await f.locator('#pick').getAttribute('aria-pressed'), 'false')
+    await a.page.mouse.click(...at(.3, .6)); assert.equal((await a.peek()).doc.free.steps.length, 3, 'no more')
+    await a.page.keyboard.press('Control+z'); assert.equal((await a.peek()).doc.free.steps.length, 2)
+    await f.fill('#place-q', '45,92 ; 6,87'); await f.click('#place-go'); await f.locator('.found li > button').first().click()
+    doc = (await a.peek()).doc; assert.deepEqual([doc.free.steps[2].lat, doc.free.steps[2].lng, doc.free.steps[2].name], [45.92, 6.87, 'Step 3'])
+    a.page.once('dialog', (d) => d.accept()); await f.click('[data-tab=page]'); await f.click('#remove-free')
+    await f.waitForSelector('#new-free'); assert.equal(await rowOf(f, 'By hand').count(), 0)
+    assert.deepEqual(a.problems, [])
+  },
+  async 'a blank poster without any step: an area, a title, a photo; Immich and Dawarich ask for the dates'() {
+    const a = await blank({ name: 'Islande', locale: 'fr', theme: 'dark', before: places() }), f = a.frame
+    await f.click('[data-tab=map]'); await f.fill('#place-q', 'Islande'); await f.click('#place-go'); await f.locator('.found li > button').first().click(); await a.ready()
+    const { view } = (await a.peek()).doc
+    await f.click('[data-tab=photos]'); await add(a, ['ronda-town'])
+    await f.click('[data-tab=page]'); await f.selectOption('#format', 'a4'); await a.ready()
+    const off = await exportAgainstEditor(a); assert.ok(off.page < 5, JSON.stringify(off))
+    await a.page.screenshot({ path: path.join(OUT, 'free-nosteps-dark.png') })
+    await f.click('[data-tab=photos]'); await f.click('#immich'); await f.click('#ask-ok'); assert.ok(await f.locator('dialog .error').isVisible(), 'no dates, no search')
+    await f.fill('#ask-from', '2026-06-04'); await f.fill('#ask-to', '2026-06-01'); await f.click('#ask-ok'); assert.match(await f.locator('dialog .error').innerText(), /fin est avant/)
+    await f.fill('#ask-from', '2026-05-01'); await f.fill('#ask-to', '2026-05-20'); await f.click('#ask-ok'); await f.waitForSelector('.im-cell')
+    await a.page.keyboard.press('Escape'); assert.deepEqual([(await a.peek()).doc.free.start, (await a.peek()).doc.free.end], ['2026-05-01', '2026-05-20'])
+    await a.page.keyboard.press('Control+z'); assert.equal((await a.peek()).doc.free.start, null)
+    await f.click('[data-tab=route]'); await f.locator('input[value=recorded]').check({ force: true }); await f.click('#dawarich')
+    await f.fill('#ask-from', '2026-05-01'); await f.fill('#ask-to', '2026-05-20'); await f.click('#ask-ok'); await f.waitForFunction(() => __poster().recorded, null, { timeout: 15000 })
+    await a.saved(); const { doc } = await a.peek(); assert.equal(doc.route.recorded.from, 'dawarich')
+    assert.ok(view.s > 0)
+    await f.click('#back'); await rowOf(f, 'Islande').locator('button').first().click(); await f.waitForFunction(() => globalThis.__poster?.()?.recorded, null, { timeout: 15000 }); await a.ready()
+    assert.deepEqual((await a.peek()).doc, doc)
+    a.page.once('dialog', (d) => d.accept()); await f.click('[data-tab=page]'); await f.click('#remove-free'); await f.waitForSelector('#new-free')
+    assert.deepEqual(a.problems, [])
+  },
+  async 'a blank poster on a phone: created, steps searched and tapped, renamed, kept'() {
+    const a = await blank({ name: 'Week-end', locale: 'fr', size: { width: 390, height: 844 }, formFactor: 'phone', before: places() }), f = a.frame
+    await a.page.screenshot({ path: path.join(OUT, 'free-phone.png') })
+    await f.click('#edit'); await find(a, 'Lyon'); await a.ready()
+    const box = await f.locator('.pan').boundingBox()
+    await f.click('#pick'); await a.page.mouse.click(box.x + box.width * .6, box.y + box.height * .35)
+    assert.equal((await a.peek()).doc.free.steps.length, 2)
+    await f.click('#pick'); await f.fill('#free-name', 'Week-end à Lyon')
+    assert.equal(await f.locator('.bar h1').innerText(), 'Week-end à Lyon'); assert.equal((await a.peek()).doc.texts.title.text, 'Week-end à Lyon')
+    await f.locator('#free-add').scrollIntoViewIfNeeded(); await a.page.screenshot({ path: path.join(OUT, 'free-phone-edit.png') })
+    assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing wider than the screen')
+    for (const b of await f.locator('.steps .order button').all()) assert.ok((await b.boundingBox()).x + (await b.boundingBox()).width <= 390)
+    await f.click('#sheet-done'); await a.saved(); await f.click('#back')
+    const row = rowOf(f, 'Week-end à Lyon'); await row.waitFor(); await a.page.screenshot({ path: path.join(OUT, 'free-phone-list.png') }); assert.match(await row.innerText(), /2 étapes/)
+    a.page.once('dialog', (d) => d.accept()); await row.locator('[data-act=remove]').click(); await row.waitFor({ state: 'detached' })
+    assert.deepEqual(a.problems, [])
+  },
+  async 'labels on the lines: all at once, then one; dragged, by keyboard, undone, found again, exported as shown'() {
+    const a = await dev.open({ trip: 4, locale: 'fr' }), f = a.frame, each = async () => (await a.peek()).doc.route.each, icons = async () => (await a.peek()).labels.map((l) => l.icon), K = 'a4001'
+    await a.ready()
+    await f.click('[data-tab=page]'); await f.selectOption('#format', 'a4'); await a.ready()
+    await f.click('[data-tab=route]')
+    const plain = (await a.peek()).doc
+    assert.equal(await f.locator('.grip[data-id^="leg:"]').count(), 0, 'none until asked for')
+    await f.locator('#leg-show-none').focus(); await a.page.keyboard.press('ArrowRight'); await drawn(a)
+    assert.equal(await f.evaluate(() => document.activeElement.id), 'leg-show-icon')
+    assert.deepEqual(await icons(), ['plane', 'train', 'boat', 'car', 'plane'], 'what TREK knows')
+    await a.page.keyboard.press('Control+z'); assert.deepEqual((await a.peek()).doc, plain)
+    await a.page.keyboard.press('Control+y'); await drawn(a)
+    let off = await exportAgainstEditor(a); assert.ok(off.page < 5, JSON.stringify(off))
+    // One line: another icon, a text, another place along the line.
+    await f.click(`[data-leg="${K}"]`)
+    assert.match(await f.locator('#leg-known').innerText(), /avion/)
+    await f.locator('#leg-show-both').check({ force: true }); await f.fill('#leg-text', 'Vol 2 h'); await f.locator('#leg-icon-camper').check({ force: true }); await drawn(a)
+    assert.deepEqual(await each(), { [K]: { show: 'both', text: 'Vol 2 h', icon: 'camper' } })
+    assert.deepEqual(await icons(), ['camper', 'train', 'boat', 'car', 'plane'])
+    await drag(a, legGrip(a, K), 60, 70)
+    const moved = (await each())[K].at
+    assert.ok(moved > .55 && moved < 1, `moved along the line: ${moved}`)
+    await a.page.keyboard.press('Control+z'); assert.equal((await each())[K].at, undefined, 'one step to undo')
+    await a.page.keyboard.press('Control+y'); assert.equal((await each())[K].at, moved)
+    await legGrip(a, K).focus(); await a.page.keyboard.press('ArrowLeft'); await drawn(a); await a.page.keyboard.press('Shift+ArrowLeft')
+    near((await each())[K].at, moved - .12)
+    await legGrip(a, 'a4002').focus(); await a.page.keyboard.press('Delete'); await drawn(a)
+    assert.deepEqual(await icons(), ['camper', 'boat', 'car', 'plane'])
+    off = await exportAgainstEditor(a); assert.ok(off.page < 5, JSON.stringify(off))
+    // Found again as it was.
+    await a.saved(); const saved = (await a.peek()).doc; await a.page.close()
+    const b = await dev.open({ trip: 4, locale: 'en', theme: 'dark' }), g = b.frame
+    await b.ready(); assert.deepEqual((await b.peek()).doc.route, saved.route)
+    await g.click('[data-tab=map]'); await g.click('[data-style=theme_noir]'); await b.ready(); await g.click('[data-tab=route]')
+    assert.deepEqual((await b.peek()).doc.route.legs, saved.route.legs)
+    off = await exportAgainstEditor(b); assert.ok(off.page < 5, JSON.stringify(off))
+    await g.click(`[data-leg="${K}"]`); await b.page.screenshot({ path: path.join(OUT, 'labels-one-dark.png') }); await g.click('#leg-like')
+    assert.deepEqual(Object.keys((await b.peek()).doc.route.each), ['a4002'])
+    await g.click('#leg-done'); await g.click('#leg-same'); assert.deepEqual((await b.peek()).doc.route.each, {})
+    await g.locator('#leg-show-text').check({ force: true }); await g.fill('#leg-text', '850 km'); await drawn(b)
+    assert.deepEqual((await b.peek()).labels.map((l) => [l.icon, l.words]), Array(5).fill([null, '850 km']))
+    await b.page.keyboard.press('Escape')
+    // A hidden line has no label and says so.
+    await g.click(`[data-leg="${K}"]`); await g.locator('#leg-line-hidden').check({ force: true }); await drawn(b)
+    assert.equal((await b.peek()).labels.length, 4)
+    await b.saved()
+    assert.deepEqual([...a.problems, ...b.problems], [])
+  },
+  async 'each line: its start, shape, colour, thickness, stroke and label; clicked on the poster, by keyboard, undone, exported, found again'() {
+    const a = await dev.open({ trip: 35, locale: 'fr' }), f = a.frame, route = async () => (await a.peek()).doc.route, each = async () => (await route()).each
+    await a.ready(); await f.click('[data-tab=page]'); await f.selectOption('#format', 'a4'); await a.ready(); await f.click('[data-tab=route]')
+    const keys = await f.locator('[data-leg]').evaluateAll((l) => l.map((x) => x.dataset.leg)), first = 'a1000', [k1, k2, k3] = keys
+    assert.equal(keys.length, 8); assert.equal(await f.getByText('Vers l’étape suivante').count(), 0, 'the old list is gone')
+    const plain = (await a.peek()).doc
+    // All from the first step, each with its own look.
+    await f.click(`[data-leg=${k2}]`); assert.equal(await f.evaluate(() => document.activeElement.id), 'leg-done')
+    assert.match(await f.locator('#leg-from option').first().innerText(), /^Étape précédente/)
+    assert.equal(await f.locator(`#leg-from option[value="${k2}"]`).count(), 0, 'never from itself')
+    await f.selectOption('#leg-from', first); await drawn(a)
+    assert.deepEqual(await each(), { [k2]: { from: first } }); assert.match(await f.locator('#leg h2').innerText(), /^Porto →/)
+    await a.page.keyboard.press('Control+z'); assert.deepEqual((await a.peek()).doc, plain, 'one step to undo'); await a.page.keyboard.press('Control+y')
+    await f.locator('#leg-line-straight').focus(); await a.page.keyboard.press('ArrowRight'); await a.page.keyboard.press('ArrowLeft')
+    await f.fill('#leg-color', '#1565c0'); await f.locator('#leg-width').fill('8'); await f.waitForSelector('#leg-undo-width')
+    await f.locator('#leg-dash-dotted').check({ force: true }); await f.locator('#leg-show-both').check({ force: true }); await f.locator('#leg-icon-bike').check({ force: true }); await f.fill('#leg-text', 'À vélo'); await drawn(a)
+    assert.deepEqual((await each())[k2], { from: first, line: 'straight', color: '#1565c0', width: 8, dash: 'dotted', show: 'both', icon: 'bike', text: 'À vélo' })
+    await f.click('#leg-next'); await f.selectOption('#leg-from', first); await f.fill('#leg-color', '#2e7d32'); await f.locator('#leg-dash-dashed').check({ force: true }); await drawn(a)
+    await a.page.screenshot({ path: path.join(OUT, 'leg-fr.png') })
+    // One setting goes back, then all: the start stays.
+    await f.click('#leg-undo-dash'); assert.equal((await each())[k3].dash, undefined); assert.equal(await f.locator('#leg-undo-dash').count(), 0)
+    await f.click('#leg-like'); assert.deepEqual((await each())[k3], { from: first }); await a.page.keyboard.press('Control+z'); assert.equal((await each())[k3].color, '#2e7d32')
+    await f.click('#leg-done'); assert.equal(await f.evaluate(() => document.activeElement.dataset.leg), k3)
+    assert.match(await f.locator(`[data-leg=${k2}]`).innerText(), /personnalisé : forme, couleur, épaisseur, trait, étiquette, icône, texte/); assert.match(await f.locator(`[data-leg=${k1}]`).innerText(), /réglage général/)
+    let off = await exportAgainstEditor(a); assert.ok(off.page < 5, JSON.stringify(off))
+    // A click on the line itself opens it; a drag from there still moves the map.
+    const onLine = async (key, at) => { const q = await f.evaluate(({ key, at }) => { const p = __poster(), l = p.legs.find((x) => x.key === key), i = Math.round((l.path.length - 1) * at); const [m, n] = [l.path[i], l.path[Math.min(l.path.length - 1, i + 1)]]; const s = l.path.length === 2 ? { x: l.path[0].x + (l.path[1].x - l.path[0].x) * at, y: l.path[0].y + (l.path[1].y - l.path[0].y) * at } : { x: (m.x + n.x) / 2, y: (m.y + n.y) / 2 }, r = document.querySelector('.pan').getBoundingClientRect(), k = r.width / p.page.W; return [r.x + s.x * k, r.y + s.y * k] }, { key, at }); return q }
+    await a.page.mouse.click(...await onLine(keys[4], .5)); await f.waitForSelector('#leg'); assert.equal(await f.evaluate(() => document.querySelector('.glow').hasAttribute('hidden')), false)
+    assert.equal(await f.locator('#leg h2').innerText(), await f.evaluate((k) => { const l = __poster().legs.find((x) => x.key === k); return `${l.a.name} → ${l.b.name}` }, keys[4]))
+    await f.locator('#leg-width').focus(); await a.page.keyboard.press('Escape'); assert.equal(await f.locator('#leg').count(), 0)
+    // There and back, straight, one on the other: each click goes to the one under.
+    for (const [k, from] of [[keys[4], keys[5]], [keys[5], keys[4]]]) { await f.click(`[data-leg=${k}]`); await f.selectOption('#leg-from', from); await f.locator('#leg-line-straight').check({ force: true }); await f.click('#leg-done') }
+    const spot = await onLine(keys[5], .4), seen = []
+    for (let i = 0; i < 3; i++) { await a.page.mouse.click(...spot); await f.waitForSelector('#leg h2'); seen.push(await f.locator('#leg h2').innerText()) }
+    assert.ok(seen[0] !== seen[1] && seen[0] === seen[2], seen.join(' | '))
+    await f.click('#leg-done')
+    // The step it starts from is hidden: the step before takes over, and it is said.
+    await f.locator(`[data-step=${first}] input[type=checkbox]`).uncheck(); await f.click(`[data-leg=${k3}]`)
+    assert.ok(await f.locator('#leg-lost').isVisible()); assert.equal(await f.inputValue('#leg-from'), ''); await f.click('#leg-done')
+    await f.locator(`[data-step=${first}] input[type=checkbox]`).check()
+    await a.saved(); const { doc } = await a.peek()
+    const b = await dev.open({ trip: 35, theme: 'dark' }), g = b.frame; await b.ready(); assert.deepEqual((await b.peek()).doc.route, doc.route)
+    await g.click('[data-tab=map]'); await g.click('[data-style=theme_noir]'); await b.ready(); await g.click('[data-tab=route]')
+    assert.deepEqual((await b.peek()).doc.route.each, doc.route.each, 'a theme leaves what was chosen line by line')
+    off = await exportAgainstEditor(b); assert.ok(off.page < 5, JSON.stringify(off))
+    await g.click('#leg-same'); assert.ok(Object.values((await b.peek()).doc.route.each).every((o) => Object.keys(o).join() === 'from'))
+    // A recorded route: only the label is offered, with the reason.
+    await g.locator('input[value=recorded]').check({ force: true }); await g.click('#dawarich'); await g.waitForFunction(() => __poster().recorded, null, { timeout: 15000 })
+    await g.click(`[data-leg=${k2}]`); assert.ok(await g.locator('#leg-recorded').isVisible()); assert.equal(await g.locator('#leg-from, #leg-color, #leg-line-curve').count(), 0)
+    await g.locator('#leg-show-icon').check({ force: true }); await drawn(b); assert.equal((await b.peek()).labels.length, 1)
+    assert.deepEqual([...a.problems, ...b.problems], [])
+  },
+  async 'each line of a blank poster, on a phone: tapped, started from the first step, kept in another order'() {
+    const a = await blank({ name: 'Étoile', locale: 'fr', size: { width: 390, height: 844 }, formFactor: 'phone', before: places() }), f = a.frame, each = async () => (await a.peek()).doc.route.each
+    await f.click('#edit'); for (const q of ['Paris', 'Lyon', 'Annecy']) await find(a, q)
+    const [p, l, n] = (await a.peek()).doc.free.steps.map((s) => s.key)
+    await f.click('#sheet-done'); await f.click('#labels'); await a.ready()
+    const q = await f.evaluate((key) => { const o = __poster(), x = o.legs.find((z) => z.key === key).path[16], r = document.querySelector('.pan').getBoundingClientRect(); return [r.x + x.x * r.width / o.page.W, r.y + x.y * r.width / o.page.W] }, n)
+    await a.page.mouse.click(...q); assert.equal(await f.locator('#leg h2').innerText(), 'Lyon → Annecy')
+    await f.selectOption('#leg-from', p); await f.locator('#leg-dash-dashed').check({ force: true }); await f.fill('#leg-color', '#00695c')
+    assert.equal(await f.locator('#leg h2').innerText(), 'Paris → Annecy')
+    assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await a.page.screenshot({ path: path.join(OUT, 'leg-phone.png') })
+    await f.click('#sheet-done'); await f.click('#edit'); await f.click(`#down-${p}`)
+    assert.deepEqual((await a.peek()).legs.map((x) => `${x.a.name}>${x.b.name}`), ['Lyon>Paris', 'Paris>Annecy'])
+    await f.click(`#drop-${p}`); assert.deepEqual((await a.peek()).legs.map((x) => `${x.a.name}>${x.b.name}`), ['Lyon>Annecy']); assert.equal((await each())[n].from, undefined); assert.equal((await each())[n].dash, 'dashed')
+    await f.click('#sheet-done'); await a.saved(); await f.click('#back'); const row = rowOf(f, 'Étoile'); await row.waitFor(); a.page.once('dialog', (d) => d.accept()); await row.locator('[data-act=remove]').click(); await row.waitFor({ state: 'detached' })
+    assert.deepEqual(a.problems, [])
+  },
+  async 'labels on a recorded route, and on a phone: chosen, dragged with a finger, kept'() {
+    const a = await dev.open({ trip: 33 }), f = a.frame
+    await a.ready(); await f.click('[data-tab=route]')
+    await f.locator('input[value=recorded]').check({ force: true }); await f.click('#dawarich'); await f.waitForFunction(() => __poster().recorded, null, { timeout: 15000 })
+    await f.locator('#leg-show-icon').check({ force: true }); await drawn(a)
+    assert.equal((await a.peek()).labels.length, 8)
+    const off = await exportAgainstEditor(a); assert.ok(off.page < 5, JSON.stringify(off))
+    await a.page.screenshot({ path: path.join(OUT, 'labels-recorded.png') }); await a.saved()
+    const b = await dev.open({ trip: 34, locale: 'fr', size: { width: 390, height: 844 }, formFactor: 'phone' }), g = b.frame
+    await b.ready(); assert.equal(await g.locator('.grip').count(), 0)
+    await g.click('#labels'); await b.ready()
+    await g.locator('#leg-show-both').check({ force: true }); await g.fill('#leg-text', '2 h'); await drawn(b)
+    const labels = (await b.peek()).labels
+    assert.equal(labels.length, 8)
+    assert.equal(await g.locator('.grip').count(), 8, 'only the labels can be moved')
+    await drag(b, legGrip(b, labels[5].key), -20, -14)
+    assert.ok((await b.peek()).doc.route.each[labels[5].key].at != null)
+    assert.equal(await g.locator('#leg h2').innerText(), 'Sevilla → Córdoba')
+    assert.equal(await g.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    await b.page.screenshot({ path: path.join(OUT, 'labels-phone.png') })
+    await b.saved(); await g.click('#sheet-done'); assert.equal(await g.locator('.grip').count(), 0)
+    const { route } = (await b.peek()).doc, c = await dev.open({ trip: 34 }); await c.ready()
+    assert.deepEqual((await c.peek()).doc.route, route)
+    assert.deepEqual([...a.problems, ...b.problems, ...c.problems], [])
+  },
   async 'adding photos on a slow network: progress at once, photos one by one, the editor stays usable, one step to undo'() {
     const slow = slowly(350), a = await dev.open({ trip: 28, locale: 'fr', before: slow.on }), f = a.frame, names = ['lisbon-tram', 'sintra-pena', 'cordoba-arches', 'ronda-town']
     await a.ready()
@@ -621,7 +904,7 @@ const CASES = {
   async 'the page without a trip lists the trips'() {
     const a = await dev.open({ trip: null })
     await a.frame.waitForSelector('.trips button')
-    assert.equal(await a.frame.locator('.trips button').count(), 25)
+    assert.equal(await a.frame.locator('.trips button').count(), 29)
     await a.frame.locator('.trips button', { hasText: 'Summer' }).click()
     await a.ready()
     await a.frame.getByRole('button', { name: 'Trips' }).click()

@@ -3,6 +3,8 @@
 import { simplify } from '../server/lib/track.js'
 import { near, project, tilesFor, toPage, unproject, unwrap, zoomOf } from './geo.js'
 import { coordinates, language } from './i18n.js'
+import { TRANSPORTS } from './icons.js'
+import { labelOf, legList, middleBox, placeLabels, recordedPaths } from './legs.js'
 import { boundsOf, boxOf, frameOf, pageOf, pictureSize, sourceRect } from './print.js'
 import { ATTRIBUTION, STYLES, fontOf } from './styles.js'
 import { insideOf, outline } from './shapes.js'
@@ -134,6 +136,22 @@ export function drawMap(ctx, doc, page, view, source) {
   ctx.restore()
 }
 
+function nameIn(p, lang) {
+  const name = p[`name:${lang}`] || p['name:en'] || p['name:latin'] || p.name
+  return [`${p['name:latin']} City`, `${p['name:latin']} city`, `Ville de ${p['name:latin']}`].includes(name) ? p['name:latin'] : name // "Málaga City", "Ville de Burgos"
+}
+/** The town or village of the map closest to a point of the page, if one is close. */
+export function nameAt(q, page, view, source, lang) {
+  const far = { city: 0, town: 5, village: 9, suburb: 9 }
+  let best = { cost: 32, name: '' }
+  for (const t of tilesFor(view, page)) for (const { x, y, kind, p } of source.ready(t)?.names ?? []) {
+    if (!(kind in far)) continue
+    const n = 2 ** t.z, at = toPage({ x: (t.wx + x) / n, y: (t.y + y) / n }, view, page), cost = Math.hypot(at.x - q.x, at.y - q.y) + far[kind]
+    if (cost < best.cost) best = { cost, name: nameIn(p, lang) }
+  }
+  return best.name
+}
+
 /** Names the map could show, most important first. */
 function mapNames(doc, page, view, source, lang) {
   const st = styleOf(doc)
@@ -147,8 +165,7 @@ function mapNames(doc, page, view, source, lang) {
         town: z > 7 && [6 + rank / 20, 14], village: z > 9.6 && [8 + rank / 20, 12], suburb: z > 11.8 && [9 + rank / 20, 12],
       }[kind]
       if (!rule) continue
-      let name = p[`name:${lang}`] || p['name:en'] || p['name:latin'] || p.name
-      if ([`${p['name:latin']} City`, `${p['name:latin']} city`, `Ville de ${p['name:latin']}`].includes(name)) name = p['name:latin'] // "Málaga City", "Ville de Burgos"
+      const name = nameIn(p, lang)
       if (!name || seen.has(name)) continue
       seen.add(name)
       const water = kind === 'ocean' || kind === 'sea'
@@ -164,8 +181,8 @@ function mapNames(doc, page, view, source, lang) {
 export function shownSteps(doc, trip, page, view) {
   const list = trip.steps.filter((s) => !(doc.steps[s.key]?.hidden ?? !s.planned))
   return unwrap(list, null).map((m, i) => {
-    const s = list[i], own = doc.steps[s.key]
-    return { ...s, n: i + 1, m, name: own?.name ?? s.name, caption: own?.caption ?? '', ...toPage(m, view, page) }
+    const s = list[i], own = doc.steps[s.key], hops = trip.steps.slice(trip.steps.indexOf(s), list[i + 1] ? trip.steps.indexOf(list[i + 1]) : undefined)
+    return { ...s, by: hops.every((x) => x.by === s.by) ? s.by : null, n: i + 1, m, name: own?.name ?? s.name, caption: own?.caption ?? '', ...toPage(m, view, page) }
   })
 }
 const markerRadius = (doc) => ({ number: 10.5, dot: styleOf(doc).poster ? 4.6 : 6 })[doc.route.marker] ?? 0
@@ -186,15 +203,14 @@ export function anchors(doc, page, view, steps, placing = false) {
   const byKey = new Map(steps.map((s) => [s.key, s])), r = markerRadius(doc) + 4
   return (p) => {
     let q = photoSpot(doc, p, page, view)
-    if (!q && !placing) {
+    // Without a step to go back to, a poster without a trip just shows the photo, instead of a line leaving the map.
+    if (!q && !placing && !(doc.free && !steps.length)) {
       const far = photoSpot(doc, p, page, view, true), s = byKey.get(p.step), away = (o) => (o ? Math.hypot(o.x - p.x, o.y - p.y) : Infinity)
       if (far && away(far) < away(s)) q = far
     }
     return q ? steps.find((s) => Math.hypot(s.x - q.x, s.y - q.y) < r) ?? q : byKey.get(p.step)
   }
 }
-export const segmentKey = (a, b) => `${a.key}>${b.key}`
-
 function bend(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y
   return { x: (a.x + b.x) / 2 + dy * .18, y: (a.y + b.y) / 2 - dx * .18 }
@@ -217,12 +233,7 @@ function routeLines(doc, page, view, steps, recorded) {
     }
     return lines
   }
-  for (let i = 1; i < steps.length; i++) {
-    const a = steps[i - 1], b = steps[i]
-    if (!a.planned || !b.planned) continue
-    const kind = doc.route.segments[segmentKey(a, b)] ?? doc.route.line
-    if (kind !== 'hidden') lines.push({ a, b, c: kind === 'curve' ? bend(a, b) : null })
-  }
+  for (const l of legList(doc, steps)) if (l.line !== 'hidden') lines.push({ key: l.key, a: l.a, b: l.b, c: l.line === 'curve' ? bend(l.a, l.b) : null, color: l.color, width: l.width, kind: l.dash })
   return lines
 }
 
@@ -233,6 +244,50 @@ export function routePoints(doc, page, view, steps, recorded) {
     const c = l.c ?? { x: (l.a.x + l.b.x) / 2, y: (l.a.y + l.b.y) / 2 }
     return Array.from({ length: 12 }, (_, i) => { const t = i / 11, u = 1 - t; return { x: u * u * l.a.x + 2 * u * t * c.x + t * t * l.b.x, y: u * u * l.a.y + 2 * u * t * c.y + t * t * l.b.y } })
   })
+}
+
+/** The legs, in order. `path` is the line drawn for it, or null: a hidden line, or a place the recording does not go to. `travel`: see `tripSteps`. */
+export function legsOf(doc, page, view, steps, recorded, travel) {
+  const legs = legList(doc, steps, travel)
+  const curve = ({ a, b, c }) => (c ? Array.from({ length: 33 }, (_, i) => { const t = i / 32, u = 1 - t; return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y } }) : [a, b].map(({ x, y }) => ({ x, y })))
+  const paths = doc.route.source === 'recorded'
+    ? recordedPaths(recorded, legs, doc.route.flights, view, page, (run) => curve(routeLines({ route: { source: 'recorded', flights: true } }, page, view, [], [run])[0]))
+    : new Map(routeLines(doc, page, view, steps).map((l) => [l.key, curve(l)]))
+  return legs.map((l) => ({ ...l, path: paths.get(l.key) ?? null }))
+}
+
+/** What the labels say and how large they are, before they get a place. */
+function measureLabels(ctx, doc, page, view, steps, recorded, travel) {
+  const labels = doc.route.legs
+  if (labels.show === 'none' && ![labels.own, doc.route.each ?? {}].flatMap(Object.values).some((o) => o.show && o.show !== 'none')) return []
+  const size = labels.size
+  ctx.font = fontOf(doc.route.font, size, true)
+  return legsOf(doc, page, view, steps, recorded, travel).filter((l) => l.path).map((l) => {
+    const { icon, words, at } = labelOf(labels, l), text = words && ctx.measureText(words).width
+    return { key: l.key, path: l.path, ...(doc.route.source === 'recorded' ? { color: doc.route.color, width: doc.route.width } : { color: l.color, width: l.width }), icon, words, at, size, h: size * 1.9, w: words ? text + size * 1.3 + (icon ? size * 1.5 : 0) : size * 1.9 }
+  }).filter((l) => l.icon || l.words)
+}
+const glyphs = {}
+/** A label: a tab of the map's own colour edged like its line, so that it reads on any map, its words in the colour and font of the step names. */
+function drawLabel(ctx, doc, l) {
+  const st = styleOf(doc), ink = st.small ?? st.ink, { size } = l, icon = size * 1.3
+  ctx.save()
+  ctx.beginPath(); ctx.roundRect(l.x, l.y, l.w, l.h, l.h / 2)
+  ctx.fillStyle = st.halo; ctx.fill()
+  ctx.strokeStyle = l.color; ctx.lineWidth = Math.max(1.2, size * .11); ctx.stroke()
+  if (l.icon) {
+    ctx.save()
+    const x = l.words ? l.x + size * .6 : l.x + (l.w - icon) / 2
+    ctx.translate(x, l.y + (l.h - icon) / 2); ctx.scale(icon / 24, icon / 24)
+    ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.lineCap = ctx.lineJoin = 'round'
+    ctx.stroke(glyphs[l.icon] ??= new Path2D(TRANSPORTS[l.icon] ?? TRANSPORTS.other))
+    ctx.restore()
+  }
+  if (l.words) {
+    ctx.font = fontOf(doc.route.font, size, true); ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic'
+    ctx.fillText(l.words, l.x + l.w - size * .65, l.y + l.h / 2 + size * .35)
+  }
+  ctx.restore()
 }
 
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -258,7 +313,7 @@ function drawFade(ctx, doc, { inner, band }) {
   fade(far, far + (top ? -130 : 130), [[0, .72], [.5, .3], [1, 0]])
 }
 
-/** Everything on the map under the photos: place names, route, markers, step names, text band, border. */
+/** Everything on the map under the photos: place names, route, markers, labels of the legs, step names, text band, border. Returns where the labels are. */
 export function drawUnder(ctx, scene) {
   const { doc, page, view, source, trip, recorded, lang, photoBoxes = [] } = scene
   const st = styleOf(doc), { inner, band, free } = areas(doc, page)
@@ -284,7 +339,7 @@ export function drawUnder(ctx, scene) {
   // Step names first find their place, then the map's own names fill what is left.
   const visible = steps.filter(shown)
   const taken = [...dots, ...visible.map((s) => ({ x: s.x - r, y: s.y - r, w: 2 * r, h: 2 * r }))]
-  const labels = []
+  const labels = [], onLines = measureLabels(ctx, doc, page, view, steps, recorded, trip.travel), middles = onLines.map(middleBox)
   if (doc.route.names) for (const s of visible) {
     const text = s.name.length > 34 ? s.name.slice(0, 33).trimEnd() + '…' : s.name
     if (!text) continue
@@ -293,12 +348,16 @@ export function drawUnder(ctx, scene) {
       [s.x + g * .7, s.y - g * .7 - b.h, 'left'], [s.x + g * .7, s.y + g * .7, 'left'], [s.x - g * .7 - b.w, s.y - g * .7 - b.h, 'right'], [s.x - g * .7 - b.w, s.y + g * .7, 'right']]
       .map(([x, y, align]) => ({ x, y, w: b.w, h: b.h, align }))
       .filter((q) => q.x > free.x + 4 && q.x + q.w < free.x + free.w - 4 && q.y > free.y + 4 && q.y + q.h < free.y + free.h - 4)
-    const cost = (q) => photoBoxes.filter((p) => overlap(p, q)).length * 100 + line.filter((p) => overlap({ ...p, w: 0, h: 0 }, q)).length
+    const cost = (q) => photoBoxes.filter((p) => overlap(p, q)).length * 100 + middles.filter((p) => overlap(p, q)).length * 40 + line.filter((p) => overlap({ ...p, w: 0, h: 0 }, q)).length
     const spot = spots.filter((q) => !taken.some((t) => overlap(t, q))).sort((a, b) => cost(a) - cost(b))[0]
     if (!spot) continue
     taken.push(spot)
     labels.push({ ...spot, text, caption: s.caption, size })
   }
+
+  // The labels of the legs keep off the markers, the step names and the photos, unless the user put them there.
+  const tabs = placeLabels(onLines, { avoid: [[taken, 100], [photoBoxes, 60]], shown, free, line: doc.route.width })
+  taken.push(...tabs)
 
   ctx.textBaseline = 'alphabetic'
   ctx.lineJoin = 'round'
@@ -321,10 +380,11 @@ export function drawUnder(ctx, scene) {
   ctx.save()
   if (shape) { ctx.beginPath(); trace(ctx, shape.points); ctx.clip() }
   ctx.lineCap = 'round'
-  ctx.strokeStyle = doc.route.color
   for (const l of routeLines(doc, page, view, steps, recorded)) {
-    ctx.lineWidth = l.thin ? doc.route.width * .6 : doc.route.width
-    ctx.setLineDash(l.dash ?? dashOf(doc.route.dash, doc.route.width))
+    const width = l.width ?? doc.route.width
+    ctx.strokeStyle = l.color ?? doc.route.color
+    ctx.lineWidth = l.thin ? width * .6 : width
+    ctx.setLineDash(l.dash ?? dashOf(l.kind ?? doc.route.dash, width))
     ctx.beginPath()
     if (l.points) l.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
     else { ctx.moveTo(l.a.x, l.a.y); if (l.c) ctx.quadraticCurveTo(l.c.x, l.c.y, l.b.x, l.b.y); else ctx.lineTo(l.b.x, l.b.y) }
@@ -344,6 +404,7 @@ export function drawUnder(ctx, scene) {
       ctx.fillText(String(s.n), s.x, s.y + .6)
     }
   }
+  for (const l of tabs) drawLabel(ctx, doc, l)
   ctx.textBaseline = 'alphabetic'
   for (const l of labels) {
     const x = l.align === 'left' ? l.x : l.align === 'right' ? l.x + l.w : l.x + l.w / 2
@@ -361,6 +422,7 @@ export function drawUnder(ctx, scene) {
     ctx.fillStyle = doc.borderColor
     ctx.beginPath(); ctx.rect(0, 0, page.W, page.H); ctx.rect(inner.x, inner.y, inner.w, inner.h); ctx.fill('evenodd')
   }
+  return tabs
 }
 
 export function contrast(hex) {

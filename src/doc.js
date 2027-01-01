@@ -3,6 +3,7 @@ import { clampView, distance, fitView, near, project, toPage, unwrap } from './g
 import { SIZES, boundsOf, pageOf } from './print.js'
 import { autoPlace } from './place.js'
 import { anchors, areas, isWorld, routePoints, shapeOf, shownSteps, styleOf, worldView } from './draw.js'
+import { LABELS } from './legs.js'
 import { STYLES, familyOf } from './styles.js'
 
 export const VERSION = 1
@@ -16,7 +17,7 @@ export function newPoster(trip, { dates = '', format = 'a3' } = {}) {
   const doc = {
     v: VERSION, format, orient, border: 0, borderColor: '#ffffff', style: 'light', labels: true, roads: true,
     view: null, band: { pos: 'bottom', h: 215, color: '', fade: false },
-    route: { source: 'plan', line: 'curve', segments: {}, color: '', width: 4.5, dash: 'solid', marker: 'number', markerColor: '', names: true, nameSize: 15, font: 'outfit', flights: true, recorded: null },
+    route: { source: 'plan', line: 'curve', segments: {}, color: '', width: 4.5, dash: 'solid', marker: 'number', markerColor: '', names: true, nameSize: 15, font: 'outfit', flights: true, recorded: null, legs: LABELS, each: {} },
     gps: true, shape: null, credit: 'bottom', rule: false, steps: {}, photos: [], frame: plainFrame(trip.frame ?? FRAME),
     texts: {
       title: text(title, { size: Math.max(40, Math.min(84, Math.round(1500 / Math.max(1, title.length)))), bold: true }),
@@ -126,6 +127,11 @@ export function fitTrip(doc, trip, page, recorded) {
   }
   if (isWorld(doc)) return worldView(doc, page)
   const shape = shapeOf(doc, page)
+  if (!points.length && doc.free && doc.view) { // only an area chosen by hand: it is what has to be framed
+    if (!shape) return doc.view
+    const v = doc.shape.view ?? doc.view, { free: r } = areas({ ...doc, shape: null }, page), at = (x, y) => ({ x: v.x + (x - page.W / 2) * v.s, y: v.y + (y - page.H / 2) * v.s }), k = .12
+    return fitView([at(r.x + r.w * k, r.y + r.h * k), at(r.x + r.w * (1 - k), r.y + r.h * (1 - k))], page, shape.core, .9)
+  }
   return shape ? fitView(points, page, shape.core, .9) : fitView(points, page, areas(doc, page).free)
 }
 
@@ -290,6 +296,7 @@ function unframed(doc) {
 export function openPoster(saved, trip) {
   const base = newPoster({ ...trip, frame: null }) // the user's usual frame is for new posters only
   const doc = { ...base, gps: false, ...saved, band: { ...base.band, ...saved.band }, route: { ...base.route, ...saved.route } }
+  doc.route.legs = { ...base.route.legs, ...saved.route?.legs }
   doc.texts = Object.fromEntries(Object.entries(base.texts).map(([k, t]) => [k, { ...t, ...(k === 'dates' && { auto: false }), ...saved.texts?.[k] }]))
   return settled(unframed(doc), trip)
 }

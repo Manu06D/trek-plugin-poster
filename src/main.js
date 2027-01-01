@@ -1,13 +1,16 @@
 import { normaliseTrack } from '../server/lib/track.js'
 import { ApiError, call, fromBase64, sendAsset, sendExport, toBase64 } from './api.js'
 import { History, MAX_PHOTOS, fitTrip, frameAll, framed, hasOwnColours, newPhoto, newPoster, openPoster, overlapping, placePhotos, settled, stepFor, withDates, withGps, withPage, withRoom, withShape, withStyle, withView } from './doc.js'
-import { button, errorText, h, iconButton } from './dom.js'
-import { TEXTS, anchors, areas, hasLine, isWorld, drawLink, drawMap, drawOver, drawPhoto, drawUnder, layoutTexts, photoSpot, segmentKey, shapeOf, shownSteps, styleOf, wordsOf, worldColor } from './draw.js'
+import { button, errorText, h, icon, iconButton } from './dom.js'
+import { TEXTS, anchors, areas, hasLine, isWorld, drawLink, drawMap, drawOver, drawPhoto, drawUnder, layoutTexts, legsOf, nameAt, onMap, photoSpot, shapeOf, shownSteps, styleOf, wordsOf, worldColor } from './draw.js'
 import { readExif } from './exif.js'
-import { clampView, tilesFor } from './geo.js'
+import { MAX_STEPS, freeTrip, newFree, readPosition, withPeriod, withStep, withStepMoved, withoutStep } from './free.js'
+import { clampView, fitView, tilesFor, unproject, unwrap } from './geo.js'
 import { readGpx } from './gpx.js'
 import { ago, dateRange, language, mapLanguage, setLocale, shortDate, t, words } from './i18n.js'
+import { TRANSPORTS } from './icons.js'
 import { immichDialog } from './immich.js'
+import { LABEL_TEXT, ON_LINE, closestAt, farFrom, labelOf, ownLooks, pointAt, withLeg, withSameLegs } from './legs.js'
 import { buildPdf, pngWithDpi } from './pdf.js'
 import { preview, shrink } from './pictures.js'
 import { FORMATS, LOW_DPI, SIZES, boundsOf, boxOf, pageOf, photoDpi } from './print.js'
@@ -58,16 +61,69 @@ async function showTrips() {
   let data
   try { data = await call('/trips') } catch (e) { if (token === openToken) failure(e, showTrips); return }
   if (token !== openToken) return
-  if (!data.trips.length) return center(h('h1', {}, t('noTrips')), h('p.soft', {}, t('noTripsHint')), versionTag())
   const trips = [...data.trips].sort((a, b) => String(b.poster ?? '').localeCompare(String(a.poster ?? '')) || String(b.start ?? '').localeCompare(String(a.start ?? '')))
   root.replaceChildren(h('.pick.trek-scroll', {}, h('div', {},
     h('.head', {}, h('h1', {}, t('choose')), versionTag()), h('p.soft', {}, t('chooseHint')),
-    h('ul.trips', {}, trips.map((x) => h('li', {}, h('button', { type: 'button', onclick: () => openTrip(x.id) },
+    h('button.blank', { type: 'button', id: 'new-free', onclick: () => createFree(data.frame) }, icon('plus'), h('span', {}, h('strong', {}, t('free.title')), h('span.soft.small', {}, t('free.hint')))),
+    data.free.length > 0 && [h('h2', {}, t('free.list')), h('ul.trips-free', {}, data.free.map(freeRow))],
+    !trips.length && [h('h2', {}, t('noTrips')), h('p.soft', {}, t('noTripsHint'))],
+    data.free.length > 0 && trips.length > 0 && h('h2', {}, t('free.trips')),
+    trips.length > 0 && h('ul.trips', {}, trips.map((x) => h('li', {}, h('button', { type: 'button', onclick: () => openTrip(x.id) },
       h('strong', {}, x.title || t('untitled')),
       h('span.soft.small', {}, [dateRange(x.start, x.end) || t('noDates'), x.places != null && t('places', { n: x.places }), x.poster && t('edited', { d: ago(x.poster) })].filter(Boolean).join(' · ')),
       h('span.go', {}, t(x.poster ? 'resume' : 'start')))))),
     data.orphans > 0 && h('.orphans', {}, h('span.soft.small', {}, t('orphans', { n: data.orphans })),
       h('button.linkish', { type: 'button', onclick: async () => { try { await call('/orphans/delete', {}) } catch (e) { trek.notify('error', errorText(e)) } showTrips() } }, t('orphansDelete'))))))
+}
+
+// -- posters without a trip
+
+/** A small window with fields. `onok` throws what is wrong with them. Not a form: TREK's frame does not let forms be sent. */
+function askFor(title, label, content, onok) {
+  const wrong = h('p.error', { role: 'alert', hidden: true })
+  const ok = button(label, async () => {
+    ok.disabled = true
+    try { await onok(); dlg.close() } catch (e) { wrong.hidden = false; wrong.textContent = e instanceof ApiError ? errorText(e) : e.message; ok.disabled = false; if (!(e instanceof ApiError) && !e.said) console.error(e) }
+  }, 'primary', { id: 'ask-ok' })
+  const dlg = h('dialog', { 'aria-labelledby': 'ask-title', onclose: () => dlg.remove(), onkeydown: (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !ok.disabled) { e.preventDefault(); ok.click() } } },
+    h('h2', { id: 'ask-title' }, title), h('.stack', {}, content, wrong, h('.end', {}, button(t('cancel'), () => dlg.close(), 'ghost'), ok)))
+  document.body.append(dlg)
+  dlg.showModal()
+}
+const labelled = (label, input) => h('.field.tall', {}, h('label', { htmlFor: input.id }, label), input)
+const nameBox = (value) => h('input.trek-input', { id: 'ask-name', value, maxLength: 200 })
+/** Two dates, both optional unless `needed`. */
+function periodBoxes({ start, end } = {}, needed) {
+  const from = h('input.trek-input', { type: 'date', id: 'ask-from', value: start ?? '' }), to = h('input.trek-input', { type: 'date', id: 'ask-to', value: end ?? '' })
+  return {
+    boxes: h('.two', {}, labelled(t('free.from'), from), labelled(t('free.to'), to)),
+    read() {
+      const s = from.value || to.value || null, e = to.value || null
+      if ((needed && !s) || (s && e && e < s)) throw Object.assign(new Error(t(s ? 'free.badDates' : 'free.needDates')), { said: true })
+      return { start: s, end: e }
+    },
+  }
+}
+function createFree(frame) {
+  const name = nameBox(''), period = periodBoxes()
+  name.placeholder = t('free.title')
+  askFor(t('free.createTitle'), t('free.go'), [labelled(t('free.name'), name), h('p.note', {}, t('free.nameHint')), period.boxes, h('p.note', {}, t('free.datesHint'))], async () => {
+    const dates = period.read()
+    const { id } = await call('/free', { doc: newFree({ name: name.value.trim() || t('free.title'), ...dates }, { frame, dates: dateRange(dates.start, dates.end) }) })
+    openTrip(id)
+  })
+}
+function freeRow(x) {
+  const name = x.name || t('free.title')
+  const act = (kind, onclick) => iconButton(kind, t('free.actions', { a: t(`free.${kind}`), n: name }), onclick, { 'data-act': kind })
+  return h('li', { 'data-free': x.id }, h('button', { type: 'button', onclick: () => openTrip(x.id) }, h('strong', {}, name),
+    h('span.soft.small', {}, [dateRange(x.start, x.end), t('free.steps', { n: x.steps }), t('edited', { d: ago(x.updated) })].filter(Boolean).join(' · ')), h('span.go', {}, t('resume'))),
+  act('rename', () => { const box = nameBox(name); askFor(t('free.renameTitle'), t('free.save'), labelled(t('free.name'), box), async () => { await call('/free/rename', { id: x.id, name: box.value.trim() || name }); await showTrips() }); box.select() }),
+  act('remove', async () => { if (await removeFree(x.id, name)) showTrips() }))
+}
+async function removeFree(id, name) {
+  if (!(await trek.confirm({ title: t('free.removeThis'), message: t('free.removeAsk', { n: name }), confirmLabel: t('free.remove'), cancelLabel: t('cancel'), danger: true }))) return false
+  try { await call('/poster/reset', { trip: id }); return true } catch (e) { trek.notify('error', errorText(e)); return false }
 }
 
 async function openTrip(id) {
@@ -88,22 +144,27 @@ async function openTrip(id) {
 
 // ---- editor ----------------------------------------------------------------------------------
 
-function editor(trip) {
-  const tripId = trip.trip.id
+function editor(given) {
+  const tripId = given.trip.id, free = tripId < 0 // without a trip: steps, name and dates are in the poster
+  let hist = null
+  const trip = free ? freeTrip(given, () => hist?.doc ?? given.poster.doc) : given
   const isNew = !trip.poster
   const tripDates = (lang) => dateRange(trip.trip.start, trip.trip.end, lang)
   const fresh = () => newPoster(trip, { dates: tripDates() })
-  const hist = new History(withDates(trip.poster ? openPoster(trip.poster.doc, trip) : fresh(), tripDates()))
+  hist = new History(withDates(trip.poster ? openPoster(trip.poster.doc, trip) : fresh(), tripDates()))
   const images = new Map() // photo id -> { blob, preview, error }
   let rev = trip.poster?.rev ?? 0
-  let tab = 'photos', sel = null, state = 'saved', note = null, noteId = 0, busy = null, picker = null, chosenStep = ''
+  let tab = free && !trip.steps.length ? 'route' : 'photos', sel = null, state = 'saved', note = null, noteId = 0, busy = null, picker = null, chosenStep = ''
   let job = null // the photos being added: { total, done, failed, share, stop, was, ours, ids }
   let resetting = false
+  let sheet = null // on a phone, what is open under the poster: 'labels' of the legs, or 'edit' for a poster without a trip
+  let hunt = { q: '', list: null, error: '', busy: false } // the search for a place
+  let picking = false // a click on the map adds a step
   let opening = null // the photos read when the poster opens: { n, of }
   let recorded = null, mapState = 'ok', closed = false
   let ui = {}
   const hidden = Object.values(hist.doc.steps).filter((s) => s.hidden).length
-  if (!trip.steps.length) note = { text: t('emptyTrip') }
+  if (free) { if (!trip.steps.length && !hist.doc.photos.length) note = { text: t('free.begin') } } else if (!trip.steps.length) note = { text: t('emptyTrip') }
   else if (!trip.steps.some((s) => s.planned)) note = { text: t('noPlanned') }
   else if (isNew && hidden) note = { text: t('thinned', { n: hidden }) }
 
@@ -112,6 +173,7 @@ function editor(trip) {
   const page = () => pageOf(doc().format, doc().orient)
   const photo = () => (sel?.type === 'photo' ? doc().photos.find((p) => p.id === sel.id) : null)
   const steps = () => shownSteps(doc(), trip, page(), doc().view)
+  const legs = () => legsOf(doc(), page(), doc().view, steps(), recorded, trip.travel)
   const isShown = (s) => !(doc().steps[s.key]?.hidden ?? !s.planned)
 
   // -- changes and saving
@@ -123,7 +185,7 @@ function editor(trip) {
     after({ map, panel })
   }
   function after({ map = false, panel = false } = {}) {
-    if (sel?.type === 'photo' && !photo()) { sel = null; panel = true }
+    if ((sel?.type === 'photo' && !photo()) || (sel?.type === 'leg' && !editable().some((l) => l.key === sel.id))) { sel = null; panel = true }
     if (map) layout()
     draw(map)
     if (panel) buildPanel()
@@ -131,6 +193,7 @@ function editor(trip) {
     if (doc() !== lastSaved) { setState('saving'); clearTimeout(saveTimer); saveTimer = setTimeout(save, 900) }
   }
   const patch = (part, more, opt) => change({ ...doc(), [part]: { ...doc()[part], ...more } }, opt)
+  const patchLeg = (key, more, opt) => { const leg = legs().find((l) => l.key === key); if (leg) change({ ...doc(), route: withLeg(doc().route, leg, more) }, opt) }
   const patchPhoto = (id, more, opt) => change({ ...doc(), photos: doc().photos.map((p) => (p.id === id ? { ...p, ...(typeof more === 'function' ? more(p) : more) } : p)) }, opt)
 
   async function save() {
@@ -194,12 +257,14 @@ function editor(trip) {
       ui.map.style.transform = z === 1 && !x && !y ? '' : `translate(${x}px, ${y}px) scale(${z})`
     }
     ui.paper.style.background = styleOf(doc()).land
-    drawUnder(c, s)
+    ui.labels = drawUnder(c, s)
     const at = anchors(s.doc, s.page, s.view, steps())
     for (const p of doc().photos) drawLink(c, doc(), p, at(p))
     for (const p of doc().photos) drawPhoto(c, p, images.get(p.id)?.preview)
     drawOver(c, s)
     placeGrips(c)
+    showLeg(s.page)
+    if (ui.cross) { const m = mapMiddle(); Object.assign(ui.cross.style, { left: `${m.x * ui.k}px`, top: `${m.y * ui.k}px` }) }
   }
   const lookKey = () => `${doc().style}/${isWorld(doc())}`
   // A moving map waits until it stops; a new style is shown at once.
@@ -251,15 +316,38 @@ function editor(trip) {
   /** For screen readers: not at every photo, they would never stop. */
   function say(text) { if (job) job.said = performance.now(); if (ui.live) ui.live.textContent = text }
 
+  /** A glow under the selected leg, on the screen only: its own colour and stroke stay in sight. */
+  function showLeg(p) {
+    const leg = sel?.type === 'leg' && legs().find((l) => l.key === sel.id), path = leg?.path
+    ui.glow.toggleAttribute('hidden', !path)
+    if (!path) return
+    ui.glow.setAttribute('viewBox', `0 0 ${p.W} ${p.H}`)
+    ui.glow.firstChild.style.strokeWidth = `${(isRecorded() ? doc().route.width : leg.width) * ui.k + 9}px`
+    ui.glow.firstChild.setAttribute('d', path.map((q, i) => `${!i || q.jump ? 'M' : 'L'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(''))
+  }
+  /** The legs under a point of the page, the closest first; on top of one another, the last drawn first. */
+  function legsAt(q, reach) {
+    if (!onMap(doc(), page())(q)) return []
+    return editable().filter((l) => l.path).reverse().map((l) => ({ key: l.key, far: farFrom(l.path, q) })).filter((l) => l.far < reach / ui.k).sort((a, b) => Math.round(a.far) - Math.round(b.far)).map((l) => l.key)
+  }
+  /** A click on a line opens its leg. One more click there goes to the line under it. */
+  function pickLeg(q, was, reach) {
+    const keys = legsAt(q, reach)
+    if (keys.length) select('leg', keys[(keys.indexOf(was) + 1) % keys.length])
+  }
+
   // -- photos and texts on the paper: transparent handles over the drawing
 
   function placeGrips(c) {
-    if (!ui.grips || isPhone()) return
-    const k = ui.k, old = new Map([...ui.grips.children].map((el) => [el.dataset.id, el]))
-    const want = [
+    if (!ui.grips || (isPhone() && sheet !== 'labels')) return
+    const known = new Map(legs().map((l) => [l.key, l])), k = ui.k, old = new Map([...ui.grips.children].map((el) => [el.dataset.id, el]))
+    const want = [ // the labels of the legs first: they are drawn under the photos
+      ...ui.labels.map((l) => ({ id: `leg:${l.key}`, l, w: l.w, h: l.h, cx: l.cx, cy: l.cy, rot: 0 })),
+    ]
+    if (!isPhone()) want.push(
       ...doc().photos.filter((p) => !p.hidden).map((p) => ({ id: `photo:${p.id}`, p, ...boxOf(p), cx: p.x, cy: p.y, rot: p.rot })),
       ...layoutTexts(c, doc(), page()).map((b) => ({ id: `text:${b.id}`, b, w: b.w, h: b.h, cx: b.x + b.w / 2, cy: b.y + b.h / 2, rot: 0 })),
-    ]
+    )
     want.forEach((w, i) => {
       let el = old.get(w.id)
       const [type, id] = w.id.split(':')
@@ -271,13 +359,15 @@ function editor(trip) {
       const on = sel?.type === type && sel.id === id
       el.classList.toggle('on', on)
       el.setAttribute('aria-pressed', on)
-      el.setAttribute('aria-label', type === 'photo' ? `${t('photoLabel', { name: w.p.name })}${stepName(w.p.step) ? `, ${t('atStep', { step: stepName(w.p.step) })}` : ''}` : t(`text.${id}`))
+      el.setAttribute('aria-label', type === 'photo' ? `${t('photoLabel', { name: w.p.name })}${stepName(w.p.step) ? `, ${t('atStep', { step: stepName(w.p.step) })}` : ''}` : type === 'leg' ? t('legs.grip', namesOf(known.get(id))) : t(`text.${id}`))
       for (const i of el.children) i.hidden = !on
       Object.assign(el.style, { width: `${w.w * k}px`, height: `${w.h * k}px`, left: `${(w.cx - w.w / 2) * k}px`, top: `${(w.cy - w.h / 2) * k}px`, transform: w.rot ? `rotate(${w.rot}deg)` : '', zIndex: on ? 999 : i + 1 }) // the selected one's handles stay within reach
       if (!el.isConnected) ui.grips.insertBefore(el, ui.grips.children[i] ?? null) // keeps the Tab order
     })
     for (const el of old.values()) el.remove()
   }
+  /** The names at both ends of a leg. */
+  const namesOf = (leg) => ({ a: leg.a.name, b: leg.b.name })
   const stepName = (key) => { const s = trip.steps.find((x) => x.key === key); return s ? doc().steps[key]?.name ?? s.name : '' }
 
   function select(type, id) {
@@ -286,6 +376,7 @@ function editor(trip) {
     sel = type ? { type, id } : null
     if (type === 'photo') tab = 'photos'
     if (type === 'text') tab = 'texts'
+    if (type === 'leg') tab = 'route'
     picker = null
     buildPanel()
     draw()
@@ -303,12 +394,14 @@ function editor(trip) {
     const base = type === 'photo' ? photo() : null
     const box = type === 'text' ? layoutTexts(ui.top.getContext('2d'), doc(), page()).find((b) => b.id === id) : null
     const rect = ui.grips.getBoundingClientRect(), cx = rect.left + (base?.x ?? 0) * k, cy = rect.top + (base?.y ?? 0) * k
+    const label = type === 'leg' ? ui.labels.find((l) => l.key === id) : null
     let moving = false
     const move = (ev) => {
       const dx = (ev.clientX - x0) / k, dy = (ev.clientY - y0) / k
       if (!moving && Math.hypot(dx, dy) * k < 3) return
       moving = true
       const p = page()
+      if (label) return moveLeg(id, closestAt(label.path, { x: label.cx + dx, y: label.cy + dy }), key)
       if (box) return patchText(id, { x: Math.max(8 - box.w / 2, Math.min(p.W - box.w / 2, box.x + dx)), y: Math.max(0, Math.min(p.H - box.h, box.y + dy)), w: box.w }, { key })
       if (corner === 'rot') {
         let a = Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI + 90
@@ -328,11 +421,24 @@ function editor(trip) {
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
   }
 
+  const moveLeg = (id, at, key) => patchLeg(id, { at: Math.round(at * 1000) / 1000 }, { key })
+  /** One step along the line, to the side the arrow points to. */
+  function stepLeg(id, [x, y], by) {
+    const l = ui.labels.find((q) => q.key === id)
+    if (!l) return
+    const now = pointAt(l.path, l.at), go = (at) => { const q = pointAt(l.path, at); return (q.x - now.x) * x + (q.y - now.y) * y }
+    const [back, on] = [Math.max(0, l.at - by), Math.min(1, l.at + by)], to = go(on) >= go(back) ? on : back
+    if (go(to) > .01) moveLeg(id, to, `keys:${id}`)
+  }
+  function hideLeg(id) { sel = null; patchLeg(id, { show: 'none' }, { panel: true }); ui.pan?.focus({ preventScroll: true }) }
+
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
   function keys(e, type, id) {
     const a = ARROWS[e.key], n = e.shiftKey ? 25 : 5, p = page()
     if (e.ctrlKey || e.metaKey || e.altKey) return
-    if (a && type === 'photo') patchPhoto(id, (q) => ({ x: Math.max(0, Math.min(p.W, q.x + a[0] * n)), y: Math.max(0, Math.min(p.H, q.y + a[1] * n)) }), { key: `keys:${id}` })
+    if (a && type === 'leg') stepLeg(id, a, e.shiftKey ? .1 : .02)
+    else if (type === 'leg' && (e.key === 'Delete' || e.key === 'Backspace')) hideLeg(id)
+    else if (a && type === 'photo') patchPhoto(id, (q) => ({ x: Math.max(0, Math.min(p.W, q.x + a[0] * n)), y: Math.max(0, Math.min(p.H, q.y + a[1] * n)) }), { key: `keys:${id}` })
     else if (a) { const b = layoutTexts(ui.top.getContext('2d'), doc(), p).find((x) => x.id === id); patchText(id, { x: b.x + a[0] * n, y: b.y + a[1] * n, w: b.w }, { key: `keys:${id}` }) }
     else if (type === 'photo' && (e.key === '+' || e.key === '=' || e.key === '-')) patchPhoto(id, (q) => ({ size: Math.max(50, Math.min(p.W * 1.2, q.size * (e.key === '-' ? 1 / 1.05 : 1.05))) }), { key: `size:${id}` })
     else if (type === 'photo' && (e.key === 'Delete' || e.key === 'Backspace')) removePhoto(id)
@@ -358,12 +464,14 @@ function editor(trip) {
   }
   function panStart(e) {
     if (e.button) return
+    const was = sel?.type === 'leg' ? sel.id : null, reach = e.pointerType === 'mouse' ? 9 : 18
     select(null)
-    const el = e.currentTarget, v = doc().view, k = ui.k, key = `pan:${uid()}`
+    const el = e.currentTarget, v = doc().view, k = ui.k, key = `pan:${uid()}`, rect = el.getBoundingClientRect()
+    let moving = false
     el.focus({ preventScroll: true })
     el.setPointerCapture(e.pointerId)
-    const move = (ev) => setView({ ...v, x: v.x - (ev.clientX - e.clientX) / k * v.s, y: v.y - (ev.clientY - e.clientY) / k * v.s }, key)
-    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); hist.seal() }
+    const move = (ev) => { if (moving ||= Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > (picking ? 5 : 2)) setView({ ...v, x: v.x - (ev.clientX - e.clientX) / k * v.s, y: v.y - (ev.clientY - e.clientY) / k * v.s }, key) }
+    const up = (ev) => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); hist.seal(); if (moving || ev.type !== 'pointerup') return; const q = { x: (e.clientX - rect.left) / k, y: (e.clientY - rect.top) / k }; if (picking) addHere(q); else pickLeg(q, was, reach) }
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
   }
   function panKey(e) {
@@ -372,6 +480,8 @@ function editor(trip) {
     if (a) setView({ ...v, x: v.x + a[0] * n * v.s, y: v.y + a[1] * n * v.s }, 'keys:map')
     else if (e.key === '+' || e.key === '=') zoom(1 / 1.15)
     else if (e.key === '-') zoom(1.15)
+    else if (picking && e.key === 'Enter') addHere(mapMiddle())
+    else if (picking && e.key === 'Escape') setPicking(false)
     else return
     e.preventDefault()
   }
@@ -383,7 +493,8 @@ function editor(trip) {
     if (closed) return
     if (doc() === lastSaved) hist.doc = lastSaved = withDates(doc(), tripDates()) // the language may have changed
     else hist.doc = withDates(doc(), tripDates())
-    const paper = h('.paper', {}, ui.map = h('canvas'), ui.top = h('canvas'))
+    const paper = h('.paper', {}, ui.map = h('canvas'), ui.glow = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), ui.top = h('canvas'))
+    ui.glow.setAttribute('class', 'glow'); ui.glow.setAttribute('aria-hidden', 'true'); ui.glow.setAttribute('hidden', ''); ui.glow.append(document.createElementNS('http://www.w3.org/2000/svg', 'path'))
     ui.paper = paper
     ui.grips = h('.grips')
     ui.status = h('.status', { role: 'status', hidden: true })
@@ -391,19 +502,31 @@ function editor(trip) {
     ui.live = h('span.sr', { role: 'status' })
     const notices = h('.notices', {}, ui.job, ui.status, ui.live)
     const phone = isPhone()
-    ui.pan = h('.pan', phone ? {} : { tabIndex: 0, role: 'application', 'aria-label': t('mapArea'), onpointerdown: panStart, onkeydown: panKey, onwheel: (e) => { e.preventDefault(); const r = paper.getBoundingClientRect(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), (e.clientX - r.left) / ui.k, (e.clientY - r.top) / ui.k) } })
-    if (!phone) paper.append(ui.pan)
-    const title = h('h1', {}, trip.trip.title || t('untitled'))
-    const back = !host.tripId && iconButton('back', t('trips'), () => { flush(); showTrips() })
+    const pannable = !phone || sheet === 'edit'
+    const overLeg = (e) => { if (e.pointerType === 'mouse' && !e.buttons) { const r = paper.getBoundingClientRect(); ui.pan.classList.toggle('leg', !picking && legsAt({ x: (e.clientX - r.left) / ui.k, y: (e.clientY - r.top) / ui.k }, 9).length > 0) } }
+    ui.pan = h('.pan', sheet === 'labels' ? { onclick: (e) => { const r = paper.getBoundingClientRect(); pickLeg({ x: (e.clientX - r.left) / ui.k, y: (e.clientY - r.top) / ui.k }, sel?.type === 'leg' ? sel.id : null, 18) } } : !pannable ? {} : { tabIndex: 0, role: 'application', 'aria-label': t('mapArea'), onpointerdown: panStart, onpointermove: overLeg, onkeydown: panKey, onwheel: (e) => { e.preventDefault(); const r = paper.getBoundingClientRect(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), (e.clientX - r.left) / ui.k, (e.clientY - r.top) / ui.k) } })
+    if (pannable || sheet === 'labels') paper.append(ui.pan)
+    ui.cross = free && pannable ? h('.cross', { 'aria-hidden': 'true' }) : null
+    if (ui.cross) paper.append(ui.cross)
+    const tools = () => h('.tools', {}, iconButton('plus', t('zoomIn'), () => zoom(1 / 1.25)), iconButton('minus', t('zoomOut'), () => zoom(1.25)), iconButton('fit', t('fit'), fit))
+    const title = ui.title = h('h1', {}, trip.trip.title || t('untitled'))
+    const back = !host.tripId && iconButton('back', t('trips'), async () => { flush(); if (free) await saving; showTrips() }, { id: 'back' })
     mapView = null
+    if (!phone) sheet = null
+    picking = false
+    ui.sheet = null
     if (phone) {
-      ui.desk = h('.desk', {}, paper, notices)
-      ui.state = ui.side = null
-      root.replaceChildren(h('.viewer', {}, h('.bar', {}, back, title, versionTag()), ui.desk, h('.foot', {}, h('p.small.soft', {}, isNew && !rev ? `${t('noPoster')} ${t('phone')}` : t('phone')), button(t('export'), exportDialog, 'primary'))))
+      ui.desk = h('.desk', {}, paper, sheet === 'labels' && ui.grips, notices, sheet === 'edit' && tools())
+      ui.state = ui.side = ui.panel = ui.undo = ui.redo = null
+      const toggle = (to) => { const was = sheet; sheet = to; sel = null; build(); root.querySelector(to ? '#sheet-done' : `#${was}`)?.focus() }
+      root.replaceChildren(h('.viewer', {}, h('.bar', {}, back, title, versionTag()), ui.desk, sheet
+        ? h('.foot.labels', {}, h('.sheet-bar', {}, ui.state = h('span.state.soft', { role: 'status' }), h('span.space'), ui.undo = iconButton('undo', t('undo'), () => undo(true)), ui.redo = iconButton('redo', t('redo'), () => undo(false)), button(t('done'), () => toggle(null), 'primary', { id: 'sheet-done' })), ui.sheet = h('.panel', { tabIndex: -1 }))
+        : h('.foot', {}, h('p.small.soft', {}, free ? t('free.editHint') : isNew && !rev ? `${t('noPoster')} ${t('phone')}` : t('phone')), h('.row', {}, free && button(t('free.edit'), () => toggle('edit'), 'secondary', { id: 'edit' }), legs().length > 0 && button(t('legs.title'), () => toggle('labels'), 'secondary', { id: 'labels' }), button(t('export'), exportDialog, 'primary', { id: 'export' })))))
+      if (sheet) { buildPanel(); refreshBar(); setState(state === 'saving' ? 'saving' : 'saved') }
     } else {
       ui.desk = h('.desk', { ondragover: (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); ui.desk.classList.add('drop') } }, ondragleave: (e) => { if (e.target === ui.desk || !ui.desk.contains(e.relatedTarget)) ui.desk.classList.remove('drop') },
         ondrop: (e) => { e.preventDefault(); ui.desk.classList.remove('drop'); addFiles([...e.dataTransfer.files]) } },
-      paper, ui.grips, notices, h('.tools', {}, iconButton('plus', t('zoomIn'), () => zoom(1 / 1.25)), iconButton('minus', t('zoomOut'), () => zoom(1.25)), iconButton('fit', t('fit'), fit)))
+      paper, ui.grips, notices, tools())
       ui.undo = iconButton('undo', t('undo'), () => undo(true)); ui.redo = iconButton('redo', t('redo'), () => undo(false))
       ui.state = h('span.state.soft', { role: 'status' })
       ui.panel = h('.panel', { role: 'tabpanel', tabIndex: -1 })
@@ -423,15 +546,15 @@ function editor(trip) {
     showJob()
   }
   const watch = new ResizeObserver(() => { if (ui.phone !== undefined && ui.phone !== isPhone()) { ui.phone = isPhone(); return build() } ui.phone = isPhone(); layout(); draw(!mapView) })
-  function refreshBar() { if (ui.undo) { ui.undo.disabled = !hist.past.length; ui.redo.disabled = !hist.future.length } }
+  function refreshBar() { if (free && ui.title) ui.title.textContent = trip.trip.title || t('untitled'); if (ui.undo) { ui.undo.disabled = !hist.past.length; ui.redo.disabled = !hist.future.length } }
   function openTab(name) { tab = name; sel = null; picker = null; buildPanel(); draw() }
 
   // -- panel controls
 
   let nextId = 0
   const field = (label, control, tall) => { const id = `f${++nextId}`; const target = control.matches?.('input,select,textarea') ? control : null; if (target?.id) return h(tall ? '.field.tall' : '.field', {}, h('label', { htmlFor: target.id }, label), control); if (target) target.id = id; return h(tall ? '.field.tall' : '.field', {}, target ? h('label', { htmlFor: id }, label) : h('span.name', {}, label), control) }
-  const range = (value, min, max, step, onvalue) => h('input', { type: 'range', min, max, step, value, oninput: (e) => onvalue(Number(e.target.value)), onchange: () => hist.seal() })
-  const color = (value, onvalue) => h('input', { type: 'color', value, oninput: (e) => onvalue(e.target.value), onchange: () => hist.seal() })
+  const range = (value, min, max, step, onvalue, more) => h('input', { type: 'range', min, max, step, value, oninput: (e) => onvalue(Number(e.target.value)), onchange: () => hist.seal(), ...more })
+  const color = (value, onvalue, more) => h('input', { type: 'color', value, oninput: (e) => onvalue(e.target.value), onchange: () => hist.seal(), ...more })
   const check = (label, value, onvalue, more) => h('label.check', {}, h('input', { type: 'checkbox', checked: value, onchange: (e) => onvalue(e.target.checked), ...more }), label)
   const seg = (label, options, value, onvalue, id) => { const name = `s${++nextId}`; return h('.seg', { role: 'radiogroup', 'aria-label': label }, options.map(([k, text]) => h('label', {}, h('input', { type: 'radio', name, id: id && `${id}-${k}`, value: k, checked: k === value, onchange: () => onvalue(k) }), h('span', { title: text }, text)))) }
   const choice = (options, value, onvalue, more) => h('select.trek-select', { onchange: (e) => onvalue(e.target.value), 'data-trek-native': '', ...more }, options.map(([k, text]) => h('option', { value: k, selected: k === value }, text)))
@@ -439,16 +562,21 @@ function editor(trip) {
   const stepOptions = () => trip.steps.map((s, i) => [s.key, `${s.planned ? i + 1 + '. ' : ''}${doc().steps[s.key]?.name ?? s.name}${s.date ? ` (${shortDate(s.date)})` : ''}`])
 
   function buildPanel() {
-    if (!ui.panel || closed) return
+    if (closed) return
+    if (ui.sheet) return fill(ui.sheet, legPanel() ?? (sheet === 'edit' ? [aboutGroup(), addGroup(), stepsGroup()] : [allLegsGroup(), legsGroup()]))
+    if (!ui.panel) return
     ui.line = ui.list = null
     ui.tabs.replaceChildren(...words('tabs').map(([k, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), tabIndex: k === tab ? 0 : -1, 'data-tab': k, onclick: () => openTab(k) }, label)))
-    const top = ui.panel.scrollTop, same = ui.panel.dataset.shown === `${tab}:${sel?.id}`
-    ui.panel.dataset.shown = `${tab}:${sel?.id}`
-    const focused = ui.panel.contains(document.activeElement) && document.activeElement.id
-    ui.panel.replaceChildren(...PANELS[tab]().flat().filter(Boolean))
-    ui.panel.scrollTop = same ? top : 0
-    if (focused) document.getElementById(focused)?.focus({ preventScroll: true }) // the keyboard stays where it was
+    fill(ui.panel, PANELS[tab]())
     if (ui.line) showJob()
+  }
+  function fill(panel, content) {
+    const top = panel.scrollTop, same = panel.dataset.shown === `${tab}:${sel?.id}`
+    panel.dataset.shown = `${tab}:${sel?.id}`
+    const focused = panel.contains(document.activeElement) && document.activeElement.id
+    panel.replaceChildren(...content.flat().filter(Boolean))
+    panel.scrollTop = same ? top : 0
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true }) // the keyboard stays where it was
   }
 
   function photoList() {
@@ -470,9 +598,9 @@ function editor(trip) {
       const list = doc().photos
       return [
         h('.group', {}, h('h2', {}, t('addPhotos')),
-          h('.row', {}, fileButton(t('fromComputer'), 'image/*', true, addFiles, 'primary'), button(t('fromImmich'), openImmich, 'secondary', { disabled: isBusy(), id: 'immich' }), button(t('fromTrip'), () => { picker = new Set(); buildPanel() }, 'secondary', { disabled: isBusy() })),
+          h('.row', {}, fileButton(t('fromComputer'), 'image/*', true, addFiles, 'primary'), button(t('fromImmich'), () => withPeriodAsked(openImmich), 'secondary', { disabled: isBusy(), id: 'immich' }), !free && button(t('fromTrip'), () => { picker = new Set(); buildPanel() }, 'secondary', { disabled: isBusy() })),
           ui.line = job && h('.job-line', { 'aria-hidden': 'true' }, h('span'), h('progress', { max: 1 })),
-          h('p.note', {}, t('dropHere')), h('p.note', {}, t('journey')),
+          h('p.note', {}, t('dropHere')), !free && h('p.note', {}, t('journey')),
           trip.steps.length > 1 && field(t('defaultStep'), choice([['', t('automatic')], ...stepOptions()], chosenStep, (v) => { chosenStep = v }), true),
           check(t('gps'), doc().gps, setGps, { id: 'gps' }), h('p.note', {}, t('gpsHint'))),
         frameGroup(),
@@ -481,10 +609,11 @@ function editor(trip) {
           list.length > 1 && button(t('arrange'), () => arrange(), 'secondary')),
       ]
     },
-    route: routePanel,
+    route: () => legPanel() ?? routePanel(),
     map() {
       const d = doc()
       return [
+        free && h('.group', {}, h('h2', {}, t('free.area')), h('p.note', {}, t('free.areaHint')), placeSearch(goTo, 'free.center')),
         h('.group', {}, h('h2', {}, t('style')), h('h3', {}, t('classics')), swatches(words('styles'))),
         h('.group', {}, h('h3', {}, t('posters')), h('p.note', {}, t('postersHint')), swatches(words('themes'))),
         h('.group', {}, check(t('mapNames'), d.labels, (v) => change({ ...doc(), labels: v }), { disabled: !styleOf(d).text }), check(t('roads'), d.roads, (v) => change({ ...doc(), roads: v }, { map: true }), { disabled: !styleOf(d).road }), button(t('fit'), fit), h('p.note', {}, t('stageHint'))),
@@ -529,7 +658,8 @@ function editor(trip) {
           field(t('border'), seg(t('border'), words('borders'), kind, (v) => change(withRoom(doc(), { border: { none: 0, thin: 24, wide: 52 }[v] }), { map: true, panel: true })), true),
           d.border > 0 && field(t('color'), color(d.borderColor, (v) => change({ ...doc(), borderColor: v }, { key: 'border' }))),
           field(t('credit'), seg(t('credit'), words('credits'), d.credit, (v) => change({ ...doc(), credit: v }), 'credit'), true), h('p.note', {}, t('creditHint'))),
-        h('.group', {}, h('p.note', {}, t('startOverHint')), button(t('startOver'), startOver, 'danger')),
+        free ? h('.group', {}, h('p.note', {}, t('free.removeHint')), button(t('free.removeThis'), removeThis, 'danger', { id: 'remove-free' }))
+          : h('.group', {}, h('p.note', {}, t('startOverHint')), button(t('startOver'), startOver, 'danger')),
       ]
     },
   }
@@ -639,37 +769,227 @@ function editor(trip) {
       h('.row', {}, files.length > 0 && add, button(t('cancel'), () => { picker = null; buildPanel() }, 'ghost')))]
   }
 
+  // -- labels of the legs
+
+  const legIcon = (name) => h('span.leg-icon', { 'aria-hidden': 'true' }, icon(TRANSPORTS[name]))
+  /** All the icons, the one TREK suggests first. `by`: that one, for a single leg. */
+  function iconChoice(value, onvalue, by) {
+    if (free && value === 'auto') value = 'other' // without a trip nothing is known of the transports
+    const one = (k, label, ...content) => h('label', { class: k === 'auto' ? 'auto' : '', title: label }, h('input', { type: 'radio', name: 'leg-icon', id: `leg-icon-${k}`, value: k, checked: k === value, 'aria-label': label, onchange: () => onvalue(k) }), h('span', {}, ...content))
+    return h('.leg-icons', { role: 'radiogroup', 'aria-label': t('legs.icon') }, !free && one('auto', t('legs.auto'), by !== undefined && legIcon(by ?? 'other'), t('legs.auto')), words('legs.icons').map(([k, label]) => one(k, label, legIcon(k))))
+  }
+  const showChoice = (value, onvalue, label = t('legs.show')) => field(label, seg(label, words('legs.shows'), value, onvalue, 'leg-show'), true)
+  const has = (show, what) => show === what || show === 'both'
+  const isRecorded = () => doc().route.source === 'recorded'
+  /** The legs one can edit: all of them, or those that a recorded route goes along, as only their labels can change. */
+  const editable = (all = legs()) => (isRecorded() ? all.filter((l) => l.path) : all)
+  /** What a leg has of its own, among what can be changed now. */
+  const ownShown = (leg) => ownLooks(leg).filter((k) => !isRecorded() || ON_LINE.includes(k))
+  const plainLeg = (leg) => Object.fromEntries(ownShown(leg).map((k) => [k, undefined]))
+  const rebuilt = () => { hist.seal(); setTimeout(buildPanel) } // once the slider or the colour is let go
+  const sample = ({ color, width, dash, line }) => { // what the line looks like, in small
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), w = Math.max(1.4, Math.min(6, width * .8))
+    s.setAttribute('viewBox', '0 0 34 20'); s.setAttribute('aria-hidden', 'true')
+    s.innerHTML = line === 'hidden' ? '<path d="M4 10h26" stroke="currentColor" opacity=".25" stroke-width="1.4" stroke-dasharray="1 4"/>' : `<path d="${line === 'curve' ? 'M4 14Q17 2 30 14' : 'M4 10h26'}" fill="none" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${{ dashed: '6 5', dotted: `.01 ${w * 2}` }[dash] ?? ''}"/>`
+    if (line !== 'hidden') s.firstChild.setAttribute('stroke', color)
+    return s
+  }
+  const LOOK_NAMES = { line: 'line', color: 'color', width: 'thickness', dash: 'dash', show: 'legs.label', icon: 'legs.icon', text: 'legs.text', at: 'legs.at' }
+
+  /** What all the legs have in common. */
+  function allLegsGroup() {
+    const r = doc().route, labels = r.legs, all = legs(), list = editable(all), set = (more, opt) => patch('route', more, opt), label = (more, opt) => patch('route', { legs: { ...doc().route.legs, ...more } }, opt)
+    const any = list.some((l) => labelOf(labels, l).show !== 'none')
+    return h('.group', { id: 'all-legs' }, h('h2', {}, t('legs.all')), !isRecorded() && all.length > 0 && h('p.note', {}, t('legs.allHint')),
+      !isRecorded() && field(t('line'), seg(t('line'), words('lines'), r.line, (v) => set({ line: v }, { panel: true }), 'all-line')),
+      field(t('color'), color(r.color, (v) => set({ color: v }, { key: 'rcolor' }), { id: 'all-color', onchange: rebuilt })),
+      field(t('thickness'), range(r.width, 1, 14, .5, (v) => set({ width: v }, { key: 'rwidth' }), { id: 'all-width', onchange: rebuilt })),
+      field(t('dash'), seg(t('dash'), words('dashes'), r.dash, (v) => set({ dash: v }, { panel: true }), 'all-dash')),
+      list.length > 0 && [
+        showChoice(labels.show, (v) => label({ show: v }, { panel: true })),
+        has(labels.show, 'icon') && [iconChoice(labels.icon, (v) => label({ icon: v }, { panel: true })), labels.icon === 'auto' && !free && h('p.note', {}, t('legs.autoHint'))],
+        has(labels.show, 'text') && field(t('legs.textFor'), legText(labels.text, (v) => label({ text: v }, { key: 'legtext' }))),
+        any && field(t('legs.size'), range(labels.size, 8, 30, 1, (v) => label({ size: v }, { key: 'legsize' }), { id: 'leg-size' })),
+      ])
+  }
+  /** The list that leads to each leg. */
+  function legsGroup() {
+    const { route } = doc(), all = legs(), list = editable(all)
+    const about = (l) => {
+      const x = labelOf(route.legs, l), own = ownShown(l)
+      return [l.path && x.icon && t(`legs.icons.${x.icon}`), l.path && x.words, !l.path && t('lines.hidden'), own.length > 0 && t('legs.own', { l: own.map((k) => t(LOOK_NAMES[k]).toLowerCase()).join(', ') })].filter(Boolean).join(' · ') || t('legs.same')
+    }
+    return h('.group', { id: 'each-leg' }, h('h2', {}, t('legs.list')),
+      !list.length ? h('p.note', {}, t('legs.noLegs')) : [
+        h('p.note', {}, t(isRecorded() ? 'legs.recordedHint' : 'legs.hint')),
+        h('ul.legs', {}, list.map((l) => h('li', {}, h('button', { type: 'button', 'data-leg': l.key, onclick: () => { select('leg', l.key); (ui.sheet ?? ui.panel).querySelector('#leg-done')?.focus() } }, sample(isRecorded() ? { ...route, line: 'straight' } : l), h('span', {}, h('b', {}, t('legs.name', namesOf(l))), h('small', {}, about(l))))))),
+        list.some((l) => ownShown(l).length) && button(t('legs.allSame'), () => { hist.seal(); change({ ...doc(), route: isRecorded() ? list.reduce((r, l) => withLeg(r, l, plainLeg(l)), doc().route) : withSameLegs(doc().route) }, { panel: true }) }, 'secondary', { id: 'leg-same' }),
+      ],
+      all.length > list.length && h('p.note', {}, t('legs.missing', { n: all.length - list.length })))
+  }
+  const legText = (value, onvalue) => h('input.trek-input', { id: 'leg-text', value, maxLength: LABEL_TEXT, placeholder: t('legs.example'), oninput: (e) => onvalue(e.target.value), onchange: () => { hist.seal(); loadFonts(doc()).then(() => draw()); setTimeout(buildPanel) } })
+  /** One leg, or nothing if none is selected. */
+  function legPanel() {
+    const list = sel?.type === 'leg' ? editable() : [], i = list.findIndex((l) => l.key === sel?.id), leg = list[i]
+    if (!leg) return null
+    const key = leg.key, x = labelOf(doc().route.legs, leg), set = (more, opt) => patchLeg(key, more, opt), go = (to) => { select('leg', list[to].key); document.getElementById(to > i ? 'leg-next' : 'leg-previous')?.focus() }
+    const leave = () => { select(null); document.querySelector(`[data-leg="${key}"]`)?.focus() }
+    const shownAt = ui.labels?.find((l) => l.key === key)?.at ?? .5, looks = ownShown(leg), all = shownSteps(doc(), trip, page(), doc().view), lineToo = !isRecorded()
+    /** A setting, marked when it is this leg's own, with what puts it back. */
+    const one = (k, el) => (leg.own[k] === undefined ? el : h('.own', {}, el, iconButton('undo', t('legs.likeOne', { x: t(LOOK_NAMES[k]).toLowerCase() }), () => { hist.seal(); set({ [k]: undefined }, { panel: true }); document.getElementById('leg-done')?.focus({ preventScroll: true }) }, { id: `leg-undo-${k}` })))
+    const nameOf = (s) => `${s.n}. ${s.name}`
+    return [h('.group', { id: 'leg', onkeydown: (e) => { if (e.key === 'Escape') { e.preventDefault(); leave() } } },
+      h('.row', { style: 'justify-content:space-between;align-items:center;flex-wrap:nowrap' }, h('h2', { style: 'overflow-wrap:anywhere' }, t('legs.name', namesOf(leg))), h('button.linkish', { type: 'button', id: 'leg-done', onclick: leave }, t('legs.back'))),
+      h('p.note', { id: 'leg-state' }, looks.length ? t('legs.ownHint') : t('legs.sameHint')),
+      lineToo ? [
+        field(t('legs.from'), choice([['', t('legs.before', { s: leg.before.name })], ...all.filter((s) => s.key !== key).map((s) => [s.key, nameOf(s)])], leg.lost ? '' : leg.own.from ?? '', (v) => { hist.seal(); set({ from: v || undefined }, { panel: true }) }, { id: 'leg-from' })),
+        leg.lost && h('p.note', { id: 'leg-lost' }, t('legs.lost')),
+        one('line', field(t('line'), seg(t('line'), words('lines'), leg.line, (v) => set({ line: v }, { panel: true }), 'leg-line'))),
+        leg.line !== 'hidden' && [
+          one('color', field(t('color'), color(leg.color, (v) => set({ color: v }, { key: `legcolor:${key}` }), { id: 'leg-color', onchange: rebuilt }))),
+          one('width', field(t('thickness'), range(leg.width, 1, 14, .5, (v) => set({ width: v }, { key: `legwidth:${key}` }), { id: 'leg-width', onchange: rebuilt }))),
+          one('dash', field(t('dash'), seg(t('dash'), words('dashes'), leg.dash, (v) => set({ dash: v }, { panel: true }), 'leg-dash')))],
+      ] : h('p.note', { id: 'leg-recorded' }, t('legs.recorded')),
+      !leg.path ? h('p.note', {}, t('legs.noLabel')) : [
+        one('show', showChoice(x.show, (v) => set({ show: v }, { panel: true }), t('legs.showOne'))),
+        has(x.show, 'icon') && [one('icon', iconChoice(x.chosen, (v) => set({ icon: v }, { panel: true }), leg.by)), !free && h('p.note', { id: 'leg-known' }, leg.by ? t('legs.known', { x: t(`legs.icons.${leg.by}`).toLowerCase() }) : t('legs.unknown'))],
+        has(x.show, 'text') && one('text', field(t('legs.text'), legText(x.text, (v) => set({ text: v }, { key: `legtext:${key}` })))),
+        x.show !== 'none' && [one('at', field(t('legs.at'), range(shownAt, 0, 1, .01, (v) => set({ at: v }, { key: `legat:${key}` }), { id: 'leg-at', onchange: rebuilt }))), h('p.note', {}, t('legs.keys'))]],
+      looks.length > 0 && [h('.row', {}, button(t('legs.like'), () => { hist.seal(); set(plainLeg(leg), { panel: true }); document.getElementById('leg-done')?.focus() }, 'secondary', { id: 'leg-like' })), lineToo && leg.own.from && h('p.note', {}, t('legs.likeHint'))],
+      list.length > 1 && h('.row', {}, button(t('legs.previous'), () => go(i - 1), 'secondary', { id: 'leg-previous', disabled: !i }), button(t('legs.next'), () => go(i + 1), 'secondary', { id: 'leg-next', disabled: i === list.length - 1 })))]
+  }
+
   function routePanel() {
-    const d = doc(), r = d.route, set = (more, opt) => patch('route', more, opt), setStep = (key, more, opt) => change({ ...doc(), steps: { ...doc().steps, [key]: { ...doc().steps[key], ...more } } }, opt)
-    const isRecorded = r.source === 'recorded'
-    const shown = steps(), nextOf = new Map(shown.map((s, i) => [s.key, shown[i + 1]]))
+    const d = doc(), r = d.route, set = (more, opt) => patch('route', more, opt)
     return [
+      free && [aboutGroup(), addGroup(), stepsGroup()],
       h('.group', {}, h('h2', {}, t('source')), seg(t('source'), [['plan', t('planned')], ['recorded', t('recorded')]], r.source, (v) => set({ source: v }, { panel: true })),
-        isRecorded && [
+        isRecorded() && [
           r.recorded ? h('p.note', {}, t('recordedFrom', { s: t(`sources.${r.recorded.from}`) }), ' ', h('button.linkish', { type: 'button', onclick: () => { recorded = null; set({ recorded: null }, { panel: true }) } }, t('removeRecorded'))) : h('p.note', {}, t('noRecorded')),
-          h('.row', {}, trip.dawarich && button(t('getDawarich'), () => getRecorded('dawarich'), 'secondary', { disabled: isBusy(), id: 'dawarich' }), trip.gpx > 0 && button(t('getTrip', { n: trip.gpx }), () => getRecorded('trip'), 'secondary', { disabled: isBusy() }), fileButton(t('getGpx'), '.gpx,application/gpx+xml', false, ([f]) => getRecorded('gpx', f))),
+          h('.row', {}, trip.dawarich && button(t('getDawarich'), () => withPeriodAsked(() => getRecorded('dawarich')), 'secondary', { disabled: isBusy(), id: 'dawarich' }), trip.gpx > 0 && button(t('getTrip', { n: trip.gpx }), () => getRecorded('trip'), 'secondary', { disabled: isBusy() }), fileButton(t('getGpx'), '.gpx,application/gpx+xml', false, ([f]) => getRecorded('gpx', f))),
           !trip.dawarich && h('p.note', {}, t('dawarichSetup')), h('p.note', {}, t('recordedHint')),
           check(t('flights'), r.flights, (v) => set({ flights: v })),
         ]),
-      h('.group', {},
-        !isRecorded && field(t('line'), seg(t('line'), words('lines'), r.line, (v) => set({ line: v }))),
-        field(t('color'), color(r.color, (v) => set({ color: v }, { key: 'rcolor' }))),
-        field(t('thickness'), range(r.width, 1, 14, .5, (v) => set({ width: v }, { key: 'rwidth' }))),
-        field(t('dash'), seg(t('dash'), words('dashes'), r.dash, (v) => set({ dash: v })))),
+      allLegsGroup(),
+      legsGroup(),
       h('.group', {}, field(t('markers'), seg(t('markers'), words('markerKinds'), r.marker, (v) => set({ marker: v }))),
         field(t('markerColor'), color(r.markerColor, (v) => set({ markerColor: v }, { key: 'mcolor' }))),
         check(t('names'), r.names, (v) => set({ names: v })),
         field(t('nameSize'), range(r.nameSize, 9, 34, 1, (v) => set({ nameSize: v }, { key: 'nsize' }))),
         field(t('nameFont'), fontChoice(r.font, (v) => set({ font: v })))),
-      trip.steps.length > 0 && h('.group', {}, h('h2', {}, t('steps')), h('ol.steps', {}, trip.steps.map((s, i) => {
-        const own = d.steps[s.key] ?? {}, on = isShown(s), next = nextOf.get(s.key), k = next && segmentKey(s, next)
-        return h('li', { class: on ? '' : 'off', 'data-step': s.key }, h('.head', {}, h('input', { type: 'checkbox', checked: on, 'aria-label': t('showStep', { s: own.name ?? s.name }), onchange: (e) => setStep(s.key, { hidden: !e.target.checked }, { panel: true }) }),
-          h('input.trek-input', { value: own.name ?? s.name, maxLength: 80, 'aria-label': t('stepName', { n: i + 1 }), oninput: (e) => setStep(s.key, { name: e.target.value }, { key: `sname:${s.key}` }) })),
-        on && h('.more', {}, h('input.trek-input', { value: own.caption ?? '', maxLength: 80, placeholder: t('stepCaption'), 'aria-label': `${t('stepCaption')}: ${own.name ?? s.name}`, oninput: (e) => setStep(s.key, { caption: e.target.value }, { key: `scap:${s.key}` }) }),
-          h('span.note', {}, s.planned ? [t('day', { n: s.day }), s.date && shortDate(s.date)].filter(Boolean).join(', ') : t('notPlanned')),
-          !isRecorded && next && s.planned && next.planned && choice([['', `${t('toNext')}: ${t('asRoute').toLowerCase()}`], ...words('lines').map(([v, label]) => [v, `${t('toNext')}: ${label.toLowerCase()}`])], r.segments[k] ?? '', (v) => { const seg = { ...doc().route.segments }; if (v) seg[k] = v; else delete seg[k]; set({ segments: seg }) }, { 'aria-label': t('toNext') })))
-      }))),
+      !free && stepsGroup(),
     ]
+  }
+  function stepsGroup() {
+    const d = doc(), setStep = (key, more, opt) => change({ ...doc(), steps: { ...doc().steps, [key]: { ...doc().steps[key], ...more } } }, opt)
+    const last = trip.steps.length - 1
+    if (!trip.steps.length) return free && h('.group', {}, h('h2', {}, t('steps')), h('p.note', {}, t('free.noSteps')))
+    const order = (s, i) => { const name = { s: own(s).name ?? s.name }; return h('.order', {}, iconButton('up', t('free.up', name), () => moveStep(s.key, -1), { id: `up-${s.key}`, disabled: !i }), iconButton('down', t('free.down', name), () => moveStep(s.key, 1), { id: `down-${s.key}`, disabled: i === last }), iconButton('remove', t('free.drop', name), () => dropStep(s.key), { id: `drop-${s.key}` })) }
+    const own = (s) => d.steps[s.key] ?? {}
+    return h('.group', {}, h('h2', {}, t('steps')), h('ol.steps', { class: free ? 'steps free' : 'steps' }, trip.steps.map((s, i) => {
+        const own = d.steps[s.key] ?? {}, on = isShown(s)
+        return h('li', { class: on ? '' : 'off', 'data-step': s.key }, h('.head', {}, h('input', { type: 'checkbox', checked: on, 'aria-label': t('showStep', { s: own.name ?? s.name }), onchange: (e) => setStep(s.key, { hidden: !e.target.checked }, { panel: true }) }),
+          h('input.trek-input', { value: own.name ?? s.name, maxLength: 80, 'aria-label': t('stepName', { n: i + 1 }), oninput: (e) => setStep(s.key, { name: e.target.value }, { key: `sname:${s.key}` }) }), free && order(s, i)),
+        on && h('.more', {}, h('input.trek-input', { value: own.caption ?? '', maxLength: 80, placeholder: t('stepCaption'), 'aria-label': `${t('stepCaption')}: ${own.name ?? s.name}`, oninput: (e) => setStep(s.key, { caption: e.target.value }, { key: `scap:${s.key}` }) }),
+          !free && h('span.note', {}, s.planned ? [t('day', { n: s.day }), s.date && shortDate(s.date)].filter(Boolean).join(', ') : t('notPlanned'))))
+      })))
+  }
+
+  // -- a poster without a trip: its name, its dates, its steps
+
+  function aboutGroup() {
+    const { name, start, end } = doc().free
+    const setName = (v) => { const d = doc(), { title } = d.texts; change({ ...d, free: { ...d.free, name: v }, texts: { ...d.texts, title: title.text === d.free.name ? { ...title, text: v } : title } }, { key: 'freename' }) }
+    const dates = (more) => { hist.seal(); setPeriod({ start: doc().free.start, end: doc().free.end, ...more }) }
+    const date = (id, value, onvalue) => h('input.trek-input', { type: 'date', id, value: value ?? '', onchange: (e) => onvalue(e.target.value || null) })
+    return h('.group', { id: 'free-about' }, h('h2', {}, t('free.about')),
+      field(t('free.name'), h('input.trek-input', { id: 'free-name', value: name, maxLength: 200, oninput: (e) => setName(e.target.value), onchange: () => hist.seal() })),
+      // One date after the other: the other end follows rather than being refused.
+      h('.two', {}, field(t('free.from'), date('free-from', start, (v) => dates({ start: v, ...(!v ? { end: null } : doc().free.end && doc().free.end < v && { end: v }) })), true), field(t('free.to'), date('free-to', end, (v) => dates({ end: v, ...(v && (!doc().free.start || doc().free.start > v) && { start: v }) })), true)),
+      h('p.note', {}, t('free.datesHint')))
+  }
+  function setPeriod(dates) { change(withPeriod(doc(), dates, dateRange(dates.start, dates.end ?? dates.start)), { panel: true }) }
+  /** Immich and Dawarich are searched by dates: without them, asks first. */
+  function withPeriodAsked(go) {
+    if (!free || doc().free.start) return go()
+    const period = periodBoxes({}, true)
+    askFor(t('free.needDates'), t('free.ok'), [h('p.note', {}, t('free.needDatesHint')), period.boxes], async () => { const dates = period.read(); hist.seal(); setPeriod(dates); setTimeout(go) })
+  }
+  function addGroup() {
+    return h('.group', { id: 'free-add' }, h('h2', {}, t('free.add')), placeSearch(addStep, 'free.addThis', true),
+      button(t(picking ? 'free.clickStop' : 'free.click'), () => setPicking(!picking), 'secondary', { id: 'pick', 'aria-pressed': String(picking) }), picking && h('p.note', {}, t('free.clickOn')))
+  }
+  /** `pick` receives the place chosen; `both`: each result can also only move the map. */
+  function placeSearch(pick, label, both) {
+    const go = async () => {
+      const q = hunt.q.trim(), at = readPosition(q), mine = hunt = { q: hunt.q, list: null, error: '', busy: !at }
+      if (at) { hunt.list = [{ ...at, label: q, name: '', where: '' }]; return buildPanel() }
+      buildPanel()
+      try { mine.list = (await call(`/places?q=${encodeURIComponent(q)}&lang=${language()}`)).places } catch (e) { mine.error = errorText(e); if (!(e instanceof ApiError)) console.error(e) }
+      mine.busy = false
+      if (mine === hunt) buildPanel()
+    }
+    const input = h('input.trek-input', { id: 'place-q', type: 'search', value: hunt.q, maxLength: 100, placeholder: t('free.find'), 'aria-label': t('free.find'), oninput: (e) => { hunt.q = e.target.value }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!hunt.busy) go() } } })
+    const { list, error, busy: waiting } = hunt
+    return [h('.find', {}, input, button(t('free.search'), go, 'secondary', { id: 'place-go', disabled: waiting })),
+      h('div', { role: 'status' }, waiting ? h('p.note', {}, t('free.searching')) : error ? h('p.error', {}, error) : list && !list.length && h('p.note', {}, t('free.none'))),
+      list?.length > 0 && h('ul.found', {}, list.map((x) => h('li', {}, h('button', { type: 'button', 'aria-label': [t(label, { n: x.label ?? x.name }), x.where].filter(Boolean).join(', '), onclick: () => pick(x) }, h('b', {}, x.label ?? x.name), h('small', {}, x.where)), both && iconButton('fit', t('free.center', { n: x.label ?? x.name }), () => goTo(x))))),
+      h('p.note', {}, t('free.credit'))]
+  }
+  /** Moves the map to a place: all of a country, or a town and what is around it. */
+  function goTo({ lat, lng, extent }) {
+    const p = page(), ends = extent ? [{ lat: extent[1], lng: extent[0] }, { lat: extent[3], lng: extent[2] }] : [{ lat, lng }]
+    hist.seal()
+    change(withView(doc(), trip, fitView(unwrap(ends, null), p, shapeOf(doc(), p)?.core ?? areas(doc(), p).free, .8)), { map: true })
+    hist.seal()
+  }
+  function addStep({ name, lat, lng }, still) {
+    const n = doc().free.steps.length + 1
+    if (n > MAX_STEPS) return tell(t('free.tooMany', { n: MAX_STEPS }))
+    const round = (v) => Math.round(v * 1e5) / 1e5
+    name = String(name || t('free.stepName', { n })).slice(0, 80)
+    if (still !== true) hunt = { q: '', list: null, error: '', busy: false }
+    hist.seal()
+    change(withStep(doc(), { key: `f${uid()}`, name, lat: round(lat), lng: round(lng) }, { recorded, still: still === true }), { map: true, panel: true })
+    hist.seal()
+    tell(t('free.added', { i: n }))
+    loadFonts(doc()).then(() => draw()) // letters the poster did not have yet
+    if (still !== true) document.getElementById('place-q')?.focus() // ready for the next one
+  }
+  /** The middle of the map one sees, where the cross is. */
+  function mapMiddle() { const p = page(), r = shapeOf(doc(), p)?.box ?? areas(doc(), p).free; return { x: r.x + r.w / 2, y: r.y + r.h / 2 } }
+  function addHere(q) {
+    const p = page(), v = doc().view
+    addStep({ name: nameAt(q, p, v, tiles, mapLanguage()), ...unproject({ x: v.x + (q.x - p.W / 2) * v.s, y: v.y + (q.y - p.H / 2) * v.s }) }, true)
+  }
+  function setPicking(on) {
+    picking = on
+    if (on) select(null)
+    ui.desk.classList.toggle('picking', on)
+    buildPanel()
+    if (on) { ui.pan.focus({ preventScroll: true }); if (isPhone()) tell(t('free.clickOn')) } else document.getElementById('pick')?.focus({ preventScroll: true })
+  }
+  function moveStep(key, by) {
+    change(withStepMoved(doc(), key, by), { panel: true })
+    hist.seal()
+    const same = document.getElementById(`${by < 0 ? 'up' : 'down'}-${key}`)
+    ;(same?.disabled ? document.getElementById(`${by < 0 ? 'down' : 'up'}-${key}`) : same)?.focus()
+  }
+  function dropStep(key) {
+    const i = trip.steps.findIndex((s) => s.key === key)
+    change(withoutStep(doc(), key), { panel: true })
+    hist.seal()
+    const next = trip.steps[Math.min(i, trip.steps.length - 1)]
+    document.getElementById(next ? `drop-${next.key}` : 'place-q')?.focus()
+  }
+  async function removeThis() {
+    stopAdding()
+    resetting = true
+    clearTimeout(saveTimer)
+    try { await saving } catch { /* it goes anyway */ }
+    if (!(await removeFree(tripId, trip.trip.title || t('free.title')))) { resetting = false; if (doc() !== lastSaved) save(); return }
+    closed = 'lost'
+    showTrips()
   }
   const patchText = (id, more, opt) => change({ ...doc(), texts: { ...doc().texts, [id]: { ...doc().texts[id], ...more } } }, opt)
 
@@ -844,7 +1164,7 @@ function editor(trip) {
   /** Says how many of these photos were taken outside the framed map. */
   function offMap(list) {
     const n = list.filter((p) => !p.hidden && doc().gps && p.gps !== false && p.lat != null && !photoSpot(doc(), p, page(), doc().view)).length
-    return n ? t('offMap', { n }) : null
+    return n ? t(free && !trip.steps.length ? 'free.offMap' : 'offMap', { n }) : null
   }
   function arrange() {
     const list = doc().photos.filter((p) => !p.hidden)
@@ -884,7 +1204,10 @@ function editor(trip) {
         const g = readGpx(await file.text(), { from: trip.trip.start, to: trip.trip.end ?? trip.trip.start })
         if (g.error) throw new ApiError(g.error)
         lines = normaliseTrack(g.runs)
-      } else ({ lines, truncated } = await call(`/recorded?trip=${tripId}&source=${from}`))
+      } else {
+        if (free && doc() !== lastSaved) await save() // the server looks between the dates of the saved poster
+        ;({ lines, truncated } = await call(`/recorded?trip=${tripId}&source=${from}`))
+      }
       if (!lines.length) throw new ApiError('nothing')
       const asset = await sendAsset(tripId, 'track', from, JSON.stringify(lines))
       if (closed) return
@@ -993,7 +1316,7 @@ function editor(trip) {
     return { canvas, dpi }
   }
   function loadFonts(d) {
-    const all = Object.values(d.texts).map((x) => x.text + x.text.toUpperCase()).join('') + trip.steps.map((s) => s.name + (d.steps[s.key]?.name ?? '') + (d.steps[s.key]?.caption ?? '')).join('') + d.photos.map((x) => x.caption).join('') + '0123456789°/,.–NSEWO' + 'aé'
+    const all = Object.values(d.texts).map((x) => x.text + x.text.toUpperCase()).join('') + trip.steps.map((s) => s.name + (d.steps[s.key]?.name ?? '') + (d.steps[s.key]?.caption ?? '')).join('') + d.photos.map((x) => x.caption).join('') + d.route.legs.text + Object.values(d.route.legs.own).map((x) => x.text ?? '').join('') + '0123456789°/,.–NSEWO' + 'aé'
     return Promise.all(Object.keys(FONTS).flatMap((f) => [document.fonts.load(fontOf(f, 20), all), document.fonts.load(fontOf(f, 20, true), all)])).catch(() => {})
   }
   loadFonts(hist.doc).then(() => draw())
@@ -1010,7 +1333,7 @@ function editor(trip) {
       delete root.dataset.photos
     },
     // Read by the browser tests.
-    peek: () => ({ doc: doc(), rev, state, page: page(), mapState, recorded }),
+    peek: () => ({ labels: ui.labels ?? [], legs: legs(), doc: doc(), rev, state, page: page(), mapState, recorded }),
   }
 }
 globalThis.__poster = () => ed?.peek()

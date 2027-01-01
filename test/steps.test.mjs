@@ -21,7 +21,7 @@ test('places on no day come last and are not planned; places without position ar
   assert.deepEqual(s.map((x) => [x.key, x.planned]), [['a1', true], ['p2', false], ['p3', false], ['p5', false]])
   assert.equal(skipped, 1)
 })
-test('an empty trip has no step', () => assert.deepEqual(tripSteps([], []), { steps: [], skipped: 0 }))
+test('an empty trip has no step', () => assert.deepEqual(tripSteps([], []), { steps: [], skipped: 0, travel: { booked: [], stays: {} } }))
 test('GPX tracks kept on places are read, damaged ones ignored', () => {
   assert.deepEqual(tripTracks([{ route_geometry: '[[1,2],[3,4,10]]' }, { route_geometry: '{bad' }, { route_geometry: null }, { route_geometry: [[1, 2]] }]), [[{ lat: 1, lng: 2, t: null }, { lat: 3, lng: 4, t: null }]])
 })

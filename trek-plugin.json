@@ -1,7 +1,7 @@
 {
   "id": "trip-poster",
   "name": "Trip Poster",
-  "version": "0.9.3",
+  "version": "0.12.0",
   "apiVersion": 1,
   "author": "Manu D.",
   "description": "Turn a trip into a printable poster: a map with your route, your photos placed around it, and your own texts, exported as PDF or PNG up to 50x70 cm.",
@@ -18,9 +18,10 @@
     "db:read:files",
     "db:read:files:content",
     "hook:user-data",
-    "http:outbound:tiles.openfreemap.org"
+    "http:outbound:tiles.openfreemap.org",
+    "http:outbound:photon.komoot.io"
   ],
-  "egress": ["tiles.openfreemap.org"],
+  "egress": ["tiles.openfreemap.org", "photon.komoot.io"],
   "operatorEgress": true,
   "capabilities": { "tripPage": { "position": 40 } },
   "requiredAddons": [],
